@@ -4,9 +4,8 @@ Last updated: 2026-12-25 (evening)
 
 ## Current phase
 
-All seven phases are built and running. Two acceptance checks remain open:
-a real Renovate pull request through the whole chain, and the deliberate
-rollback test.
+All phases are complete and every acceptance check has passed. The system
+runs unattended.
 
 ## Acceptance checklist
 
@@ -20,14 +19,14 @@ rollback test.
       running.
 - [x] No secrets readable in git or CI logs (coordinates, feeder id and
       ntfy topic are sops-encrypted; CI uses fake values).
-- [ ] A Renovate test PR runs the whole chain without manual work. Proven so
-      far with the owner's own PR #4 (CI, automerge, rollout, health check,
-      all unattended). piaware is deliberately pinned one build behind so
-      that Renovate proposes the update in its nightly window (01:00-06:00).
+- [x] A Renovate test PR runs the whole chain without manual work (PR #7,
+      2026-12-25: opened by Renovate with auto-merge, CI green, merged,
+      rolled out by Materia and health check green, 7 minutes in total).
 - [x] A deliberately broken change is stopped by CI (PR #2: invalid quadlet
       key, integration job failed, merge blocked).
-- [ ] `README.md` describes setup, rebuild from scratch and rollback (done);
-      the rollback itself still has to be tested once on purpose.
+- [x] `README.md` describes setup, rebuild from scratch and rollback; the
+      rollback was tested on purpose (PR #8 reverted #7, the Pi returned to
+      the previous piaware image, health check green).
 
 ## Done
 
@@ -55,27 +54,32 @@ rollback test.
 
 ## Next steps
 
-1. After the night: confirm that Renovate opened a digest update for
-   piaware, that it merged automatically, that the Pi rolled it out and the
-   health check stayed green. If nothing happened, tick the "run again" box
-   in issue #1 and investigate.
-2. Rollback test: revert one merged commit through a pull request, watch the
-   Pi return to the previous version, then revert the revert.
-3. Decide on the open technical points below.
+1. Check after the night of 2026-12-26 that Renovate re-proposed the piaware
+   digest update (reverted by the rollback test), and that it merged and
+   rolled out on its own. Until then piaware runs one build behind.
+2. Optional hardening, to be decided by the owner: disable root ssh login,
+   add a Renovate waiting period (`minimumReleaseAge`) or exclude Materia
+   updates from automerge, require approval for CI runs on fork pull
+   requests.
 
 ## Waiting for the owner
 
 - Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
-- Decide on the firewall and journal points below.
+
+## Decisions by the owner
+
+- Firewall: accepted that Podman publishes ports 8080 and 8081 outside the
+  firewalld zone, so they are reachable from any source that can route to
+  the Pi, not only the LAN subnet.
+- Journal: accepted that readsb prints the coordinates at start-up into the
+  journal on the Pi (readable by root and wheel). They are not in git or CI.
 
 ## Open technical points
 
-- Podman's port publishing bypasses the firewalld zone: ports 8080 and 8081
-  are reachable from any source that can route to the Pi, not only the LAN
-  subnet. Fixing it needs firewalld `StrictForwardPorts=yes` plus static
-  container addresses.
-- readsb prints the coordinates at start-up, so they are in the journal on
-  the Pi (readable by root and wheel). They are not in git or CI.
+- Updates from Renovate are merged without review once CI is green; a bad
+  upstream image that passes the tests reaches the Pi automatically.
+- Pull requests from forks are never merged automatically, but CI runs on
+  them (no secrets, read-only token).
 - Root can still log in over ssh with the key (`prohibit-password`).
 - The feeder id and the ntfy topic URL were pasted into the assistant
   session by the owner; they are in that local transcript, not in git.
