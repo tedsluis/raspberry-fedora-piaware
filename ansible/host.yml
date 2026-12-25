@@ -20,9 +20,10 @@
     # The age private key that decrypts the Materia attributes. It is copied
     # to the Pi and never stored in git.
     age_key_file: ~/.config/sops/age/keys.txt
+    materia_unit_file: "{{ playbook_dir }}/../components/materia/materia-update.container"
+    materia_unit: "{{ lookup('ansible.builtin.file', materia_unit_file) }}"
     materia_bootstrap_image: >-
-      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../components/materia/materia-update.container')
-         | regex_search('(?m)^Image=(.+)$', '\\1') | first }}
+      {{ (materia_unit.splitlines() | select('match', 'Image=') | first).split('=', 1)[1] }}
     lan_cidr: "{{ ansible_facts.default_ipv4.network }}/{{ ansible_facts.default_ipv4.prefix }}"
     dvb_modules:
       - dvb_core
