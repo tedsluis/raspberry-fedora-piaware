@@ -1,0 +1,59 @@
+---
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: >-
+          docker run --rm -v "$PWD":/repo --workdir /repo
+          docker.io/rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: shellcheck
+        run: shellcheck scripts/*.sh ci/*.sh ansible/files/materia
+
+      - name: yamllint
+        run: yamllint --strict .
+
+      - name: TOML
+        run: python3 ci/check-toml.py
+
+  integration:
+    name: Integration (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show runner tools
+        run: |
+          uname -m
+          podman --version
+
+      # Deploys the repository with Materia inside a Fedora 45 systemd
+      # container, using ci/attributes: no SDR, a dummy feeder id and a
+      # network without a route to the internet.
+      - name: Run the integration test
+        run: ci/run-integration.sh
