@@ -1,0 +1,12 @@
+# FlightAware feeder. Gets Beast data from ultrafeeder, returns MLAT results.
+Secrets = ["feederId"]
+
+[Defaults]
+timezone = "Europe/Amsterdam"
+webPort = 8081
+# false in CI: the upstream healthcheck needs a live FlightAware connection
+healthcheckEnabled = true
+
+[[Services]]
+Service = "piaware.service"
+RestartedBy = ["piaware.container"]

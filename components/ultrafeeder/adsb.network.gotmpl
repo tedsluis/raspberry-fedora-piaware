@@ -1,0 +1,9 @@
+[Unit]
+Description=Network shared by the ADS-B containers
+
+[Network]
+NetworkName=adsb
+{{- if .networkInternal }}
+# CI only: no route to the outside, so piaware cannot reach FlightAware.
+Internal=true
+{{- end }}

@@ -17,6 +17,11 @@
     web_ports: [8080, 8081]
     # Nightly window for unattended OS updates, including a reboot if needed
     auto_update_time: "04:00"
+    # The age private key that decrypts the Materia attributes. It is copied
+    # to the Pi and never stored in git.
+    age_key_file: ~/.config/sops/age/keys.txt
+    # Set to false to install Materia without scheduling it
+    materia_timer_enabled: true
     lan_cidr: "{{ ansible_facts.default_ipv4.network }}/{{ ansible_facts.default_ipv4.prefix }}"
     dvb_modules:
       - dvb_core
@@ -336,3 +341,67 @@
         name: dnf5-automatic.timer
         enabled: true
         state: started
+
+    # --- Materia -----------------------------------------------------------
+    - name: Create the Materia directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /etc/materia
+        - /var/lib/materia
+
+    - name: Install the age key that decrypts the attributes
+      ansible.builtin.copy:
+        src: "{{ age_key_file }}"
+        dest: /etc/materia/key.txt
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Install the Materia settings
+      ansible.builtin.copy:
+        src: materia.env
+        dest: /etc/materia/materia.env
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Install the Materia quadlet
+      ansible.builtin.copy:
+        src: materia-update.container
+        dest: /etc/containers/systemd/materia-update.container
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Install the Materia timer
+      ansible.builtin.copy:
+        src: materia-update.timer
+        dest: /etc/systemd/system/materia-update.timer
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Install the Materia command wrapper
+      ansible.builtin.copy:
+        src: materia
+        dest: /usr/local/sbin/materia
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Apply the Materia units
+      ansible.builtin.meta: flush_handlers
+
+    - name: Schedule Materia
+      ansible.builtin.systemd_service:
+        name: materia-update.timer
+        enabled: "{{ materia_timer_enabled }}"
+        state: "{{ materia_timer_enabled | ternary('started', 'stopped') }}"

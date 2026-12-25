@@ -1,0 +1,11 @@
+# Test attributes for CI. Not secret: fake coordinates and a dummy feeder id.
+[components.ultrafeeder]
+latitude = "52.0000"
+longitude = "5.0000"
+sdrEnabled = false
+healthStartPeriod = "1m"
+networkInternal = true
+
+[components.piaware]
+feederId = "00000000-0000-0000-0000-000000000000"
+healthcheckEnabled = false

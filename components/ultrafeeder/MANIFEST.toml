@@ -1,0 +1,16 @@
+# readsb + tar1090. Owns the SDR stick and serves the map.
+Secrets = ["latitude", "longitude"]
+
+[Defaults]
+timezone = "Europe/Amsterdam"
+altitude = "8m"
+webPort = 8080
+# false in CI: no SDR, Beast data is injected on port 30004 instead
+sdrEnabled = true
+healthStartPeriod = "10m"
+# true in CI: isolates the containers from the internet
+networkInternal = false
+
+[[Services]]
+Service = "ultrafeeder.service"
+RestartedBy = ["ultrafeeder.container", "adsb.network"]

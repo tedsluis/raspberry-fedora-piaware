@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run a Materia command (for example "materia plan") with the same image and
+# settings as the scheduled materia-update.service. Managed by ansible/host.yml.
+set -euo pipefail
+
+unit=/etc/containers/systemd/materia-update.container
+image="$(sed -n 's/^Image=//p' "$unit")"
+mapfile -t volumes < <(sed -n 's/^Volume=/--volume=/p' "$unit")
+
+exec podman run --rm --name materia-cli --network host --security-opt label=disable \
+    --hostname "$(hostname)" --env-file /etc/materia/materia.env \
+    "${volumes[@]}" "$image" "$@"

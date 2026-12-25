@@ -1,0 +1,40 @@
+[Unit]
+Description=PiAware feeder for FlightAware
+After=ultrafeeder.service
+Wants=ultrafeeder.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900
+
+[Container]
+Image=ghcr.io/sdr-enthusiasts/docker-piaware:latest@sha256:4023d74efe9158f0a9cdaf443a2ecc363345084c669be20e9facf8f5ede9636a
+ContainerName=piaware
+HostName=piaware
+Network=adsb.network
+PublishPort={{ .webPort }}:8080
+Environment=TZ={{ .timezone }}
+Environment=RECEIVER_TYPE=relay
+Environment=BEASTHOST=ultrafeeder
+Environment=BEASTPORT=30005
+Environment=ALLOW_MLAT=yes
+Environment=MLAT_RESULTS=yes
+Environment=MLAT_RESULTS_BEASTHOST=ultrafeeder
+Environment=MLAT_RESULTS_BEASTPORT=31004
+{{ secretEnv "feederId" "FEEDER_ID" }}
+Tmpfs=/run:exec,size=64M
+Tmpfs=/var/log:size=32M
+{{- if .healthcheckEnabled }}
+# The published image is OCI format and carries no healthcheck of its own.
+HealthCmd=/scripts/healthcheck.sh
+HealthInterval=5m
+HealthTimeout=30s
+HealthRetries=3
+HealthStartPeriod=2h
+{{- end }}
+
+[Install]
+WantedBy=multi-user.target

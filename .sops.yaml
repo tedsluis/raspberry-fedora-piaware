@@ -1,0 +1,6 @@
+---
+# Public age recipient. The matching private key exists only on the Pi
+# (/etc/materia/key.txt) and with the owner (~/.config/sops/age/keys.txt).
+creation_rules:
+  - path_regex: attributes/.*\.enc\.yml$
+    age: age16ls8fdtxx4pawlnuylteyy5gqxr8epfljue3d6wh2kw8awhej4tszx63jh

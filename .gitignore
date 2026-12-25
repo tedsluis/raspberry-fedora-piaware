@@ -16,3 +16,6 @@ secrets-plain/
 
 # Local Ansible environment
 .venv/
+
+# Locally downloaded tools (sops)
+.tools/

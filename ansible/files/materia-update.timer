@@ -1,0 +1,12 @@
+# Managed by ansible/host.yml
+[Unit]
+Description=Run Materia every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*:0/15
+RandomizedDelaySec=2min
+Unit=materia-update.service
+
+[Install]
+WantedBy=timers.target

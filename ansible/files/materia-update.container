@@ -1,0 +1,25 @@
+# Managed by ansible/host.yml. Based on upstream install/root/.
+[Unit]
+Description=Materia: roll out the quadlets from git
+Wants=network-online.target
+After=network-online.target podman.socket
+
+[Service]
+Type=oneshot
+ExecStartPost=-/usr/bin/systemctl start --no-block adsb-healthcheck.service
+
+[Container]
+Image=ghcr.io/stryan/materia:v0.8.3@sha256:fc0b521e031932d935915f5fb97c06638cdda7f2b73a0cba5939a5662b3440ff
+ContainerName=materia
+Exec=update
+EnvironmentFile=/etc/materia/materia.env
+SecurityLabelDisable=true
+HostName=%l
+Network=host
+Volume=/etc/materia:/etc/materia
+Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+Volume=/run/podman/podman.sock:/run/podman/podman.sock
+Volume=/var/lib/materia:/var/lib/materia
+Volume=/etc/containers/systemd:/etc/containers/systemd
+Volume=/usr/local/bin:/usr/local/bin
+Volume=/etc/systemd/system:/etc/systemd/system

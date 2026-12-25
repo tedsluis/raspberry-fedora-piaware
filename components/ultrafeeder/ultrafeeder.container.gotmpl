@@ -1,0 +1,45 @@
+[Unit]
+Description=ADS-B ultrafeeder (readsb and tar1090)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900
+
+[Container]
+Image=ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest@sha256:a49da244b5eb53848c84af542e0587d87f3800776f7471d90af20b0de46a4de8
+ContainerName=ultrafeeder
+HostName=ultrafeeder
+Network=adsb.network
+PublishPort={{ .webPort }}:80
+Environment=TZ={{ .timezone }}
+Environment=LOGLEVEL=error
+Environment=READSB_ALT={{ .altitude }}
+Environment=READSB_RX_LOCATION_ACCURACY=2
+Environment=READSB_STATS_RANGE=true
+Environment=UPDATE_TAR1090=false
+Environment=TAR1090_ENABLE_AC_DB=true
+{{ secretEnv "latitude" "READSB_LAT" }}
+{{ secretEnv "longitude" "READSB_LON" }}
+{{- if .sdrEnabled }}
+Environment=READSB_DEVICE_TYPE=rtlsdr
+Environment=READSB_GAIN=auto
+Volume=/dev/bus/usb:/dev/bus/usb
+PodmanArgs=--device-cgroup-rule "c 189:* rwm"
+{{- end }}
+Tmpfs=/run:exec,size=256M
+Tmpfs=/var/log:size=32M
+Volume=ultrafeeder-globe-history.volume:/var/globe_history
+Volume=ultrafeeder-graphs1090.volume:/var/lib/collectd
+Volume=/proc/diskstats:/proc/diskstats:ro
+# The published image is OCI format and carries no healthcheck of its own.
+HealthCmd=/healthcheck.sh
+HealthInterval=2m
+HealthTimeout=30s
+HealthRetries=3
+HealthStartPeriod={{ .healthStartPeriod }}
+
+[Install]
+WantedBy=multi-user.target
