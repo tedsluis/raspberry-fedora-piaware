@@ -1,0 +1,15 @@
+# Local-only notes and host facts (MAC address, IPs); never committed
+local/
+
+# Decrypted secrets and key material must never be committed
+*.key
+key.txt
+*.dec.yml
+*.dec.toml
+secrets-plain/
+
+# Downloaded images and recovery media
+*.raw
+*.raw.xz
+*.img
+*.zip

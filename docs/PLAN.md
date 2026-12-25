@@ -1,0 +1,183 @@
+# Plan
+
+Draft: written before the owner answered the open questions. Items marked
+**OPEN** depend on those answers or on a decision.
+
+Upstream facts below were checked on 2026-12-25. "Unverified" means the
+documentation did not settle it and it must be tested.
+
+## Open questions and decisions
+
+| # | Question | Answer |
+|---|----------|--------|
+| 1 | microSD card available (reader is present)? | OPEN |
+| 2 | SDR stick model | OPEN |
+| 3 | Reuse an existing feeder id or create a new one | OPEN |
+| 4 | Antenna height (coordinates are entered encrypted by the owner) | OPEN |
+| 5 | Wired DHCP? hostname? fixed IP? | OPEN |
+| 6 | GitHub repo exists? public or private? | OPEN |
+| 7 | Alert channel for failed rollout or health check | OPEN |
+| 8 | Secrets engine: plain age (as requested) or SOPS with an age key (upstream recommendation) | OPEN, proposal: SOPS + age |
+
+## Deviations from the original brief
+
+- **EEPROM variant.** Use the "SD Card Boot" recovery image
+  (`BOOT_ORDER=0xf41`, identical to the current value), not "USB Boot"
+  (`0xf14`). Every update path resets the bootloader config to factory
+  defaults; the only resulting change is `NET_INSTALL_AT_POWER_ON=1`.
+- **Recovery media format.** The recovery release is now a disk image
+  containing `recovery.bin` plus a mandatory `recovery.dat`. Success shows a
+  PASS status screen and a rapidly blinking green LED.
+- **`rpi-eeprom` is not packaged in Fedora.** Read the bootloader date from
+  `/proc/device-tree/chosen/bootloader/build-timestamp` (unverified on
+  Fedora 45); fallback is the boot screen.
+- **Materia attributes directory.** Default is `secrets/`; `attributes/`
+  needs `MATERIA_<ENGINE>__BASE_DIR=attributes`. Age vaults are whole-file
+  encrypted `*.age` TOML; SOPS vaults are YAML with encrypted values.
+- **Materia git branch.** Default branch is `master`; set
+  `MATERIA_GIT__BRANCH=main`. Deploy key via `MATERIA_GIT__PRIVATE_KEY`
+  (file path).
+- **Materia run mode.** Upstream recommends the root containerized quadlet
+  plus systemd timer (`install/root/`). Pin `ghcr.io/stryan/materia:v0.8.3`
+  with digest instead of `stable`.
+- **Manifest keys.** Upstream examples still use deprecated `Static=` and
+  `Stopped=`; use `Type = "unit"` and `State`.
+- **No template render command in Materia.** CI rendering must go through
+  `materia validate` (experimental) or `materia update --resource-only` into
+  redirected directories (unverified without a Podman socket).
+- **piaware has no LAT/LONG variables.** Location for MLAT is set on the
+  FlightAware site. Coordinates are only needed by ultrafeeder.
+- **piaware healthcheck needs FlightAware.** In CI use `HealthCmd=none` (or
+  the `latest_nohealthcheck` tag) and assert on our own signals.
+- **No `DeviceCgroupRule=` quadlet key.** Use
+  `PodmanArgs=--device-cgroup-rule=c 189:* rwm` with
+  `Volume=/dev/bus/usb:/dev/bus/usb`, or `AddDevice=`.
+- **arm-image-installer upstream moved** to
+  `github.com/fedora-arm/arm-image-installer`; `--addkey` installs the key
+  for root only.
+- **`actionlint` is not packaged in Fedora**; it runs in CI and locally via
+  a container.
+
+## Phase 0: repository and plan
+
+Base structure, `README.md`, `CLAUDE.md`, `docs/PLAN.md`, `docs/STATUS.md`.
+Local commits only until the owner approves pushing.
+
+Check: files exist and are committed locally.
+
+## Phase 1: EEPROM update
+
+Target: `pieeprom-2026-11-17` (stable channel for BCM2711), release
+`v2026.11.17-2711-0138c0`.
+
+- **Route A (preferred, needs microSD).** Download
+  `rpi-boot-eeprom-recovery-2026-11-17-2711-vl805-000138c0-sd.zip`, verify
+  sha256 `87231917587b98e79965d086b5eda8b04d66bd5336536011bee13fd7629456c8`,
+  write the contained image to the card after device confirmation (hard
+  rule 1). STOP (physical): insert card, power on, wait for PASS screen or
+  rapid green blinking, power off, remove card.
+- **Route B (no microSD).** After phase 2, copy `pieeprom.bin` as
+  `pieeprom.upd` plus `pieeprom.sig` to the Fedora ESP and reboot. Supported
+  by the 2021-04-29 bootloader, but a power loss during the write can only be
+  repaired with an SD recovery card. Remove the files afterwards.
+
+Check: bootloader date is 2026-11-17 and `BOOT_ORDER` still contains USB-MSD.
+
+## Phase 2: Fedora 45 on the SSD
+
+1. Download
+   `https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/aarch64/images/Fedora-Server-Host-Generic-45-1.4.aarch64.raw.xz`
+   and `Fedora-Server-45-1.4-aarch64-CHECKSUM`; verify with `gpgv` against
+   `https://fedoraproject.org/fedora.gpg` (Fedora 45 key fingerprint
+   `4F50 A611 4CD5 C697 6A7F 1179 655A 4B02 F577 861E`) and `sha256sum -c`.
+2. STOP (physical): owner connects the SSD to the workstation.
+3. Confirm the device (hard rule 1).
+4. `arm-image-installer --image=... --target=rpi4 --media=/dev/sdX --resizefs
+   --addkey=~/.ssh/id_rsa.pub --norootpass`. Verify the partition table and
+   the key in `/root/.ssh/authorized_keys` on the image.
+5. Route B only: stage the EEPROM files.
+6. STOP (physical): SSD into a blue USB 3 port, network cable, power on.
+7. Find the Pi by MAC (see `local/host-facts.md`), log in over ssh as root.
+   Handle `initial-setup` over ssh if it blocks. After 10 minutes without
+   contact, ask for a photo of the screen.
+8. Check `hostnamectl`, kernel, architecture, root filesystem size, and
+   `uas` versus `usb-storage`. On I/O errors or resets propose
+   `usb-storage.quirks=<vid>:<pid>:u`.
+
+Boot chain for reference: EEPROM, `start4.elf`, U-Boot, GRUB (EFI).
+
+## Phase 3: host baseline
+
+One idempotent Ansible playbook in `ansible/` (Ansible is already on the
+workstation), run over ssh:
+
+- Hostname, timezone Europe/Amsterdam, chrony, full `dnf upgrade`, reboot.
+- User `tedsluis` in `wheel` with the public key; sshd key-only.
+- Podman (Fedora 45 ships 6.2.1) and `podman.socket`; assert Podman >= 5.4
+  and systemd >= 254.
+- SDR: blacklist the DVB modules in `/etc/modprobe.d/` (`dvb_usb_rtl28xxu`,
+  `rtl2832`, `rtl2832_sdr`, `r820t`, `rtl2830`, `rtl2838`, `dvb_core`,
+  `dvb_usb_v2`, `dvb_usb_rtl2832u`). SELinux-clean USB access for the
+  container: to be determined on the host (candidates: the
+  `container_use_devices` boolean, or a udev rule with `AddDevice=`).
+- firewalld: web UI ports open for the local subnet only.
+- `dnf5-automatic` with a proposed reboot window.
+
+Check: the playbook runs twice with no changes on the second run.
+
+## Phase 4: stack as quadlets with Materia
+
+- Components `ultrafeeder` and `piaware`, plus a shared `.network`.
+- ultrafeeder: `READSB_DEVICE_TYPE=rtlsdr`, `READSB_GAIN=auto`, location from
+  encrypted attributes, tmpfs `/run:exec,size=256M`, volumes for
+  `globe_history` and `graphs1090`, USB passthrough as above.
+- piaware: `BEASTHOST=ultrafeeder`, `RECEIVER_TYPE=relay`,
+  `MLAT_RESULTS_BEASTHOST=ultrafeeder`, `MLAT_RESULTS_BEASTPORT=31004`,
+  `FEEDER_ID` from encrypted attributes, tmpfs `/run:exec,size=64M` and
+  `/var/log`. UAT stays off (USA only).
+- Materia `v0.8.3` as root containerized quadlet plus timer against `main`;
+  decryption key only under `/etc/materia/`.
+- `materia plan` shown to the owner, then `materia update`.
+- New feeder id if needed: run the piaware image briefly, read
+  "my feeder ID", owner claims it at
+  `https://flightaware.com/adsb/piaware/claim` and sets the location. STOP.
+
+Check: both services active and healthy, aircraft on the map, piaware
+connected to FlightAware, MLAT active.
+
+## Phase 5: CI in GitHub Actions
+
+1. Lint: `actionlint`, `shellcheck`, `yamllint`, TOML check,
+   `renovate-config-validator --strict`.
+2. Quadlet validation: render with test attributes, then
+   `QUADLET_UNIT_DIRS=... podman-system-generator --dryrun` inside a
+   Fedora 45 container.
+3. Integration on `ubuntu-24.04-arm`: privileged systemd Fedora 45 container
+   started with `podman run` (not `jobs.<id>.container`), `materia update`
+   against the PR branch with test attributes, ultrafeeder in net-only mode
+   fed with Beast frames on port 30004, assert the message counter rises,
+   web UIs answer, and piaware logs its Beast connection to ultrafeeder.
+4. piaware in CI runs on an internal network with a dummy feeder id so it
+   cannot reach FlightAware.
+
+Unverified: this exact nested setup on the arm runner, and arm runners for
+private repositories.
+
+## Phase 6: Renovate
+
+- `quadlet` manager with `managerFilePatterns` extended for
+  `*.container.gotmpl` (unverified that the INI parser accepts our templates;
+  fallback is a regex custom manager).
+- Images pinned as `latest@sha256:...` with digest updates, because upstream
+  only recommends `latest` and its `latest-build-N` tags are not semver.
+- Renovate also updates the Materia version, GitHub Actions (pinned by
+  digest) and CI tools.
+- Automerge after required checks, with a schedule and grouping.
+
+## Phase 7: post-rollout verification on the Pi
+
+- Health check script plus systemd timer, deployed as a Materia component:
+  services healthy, `.messages` in `/run/readsb/aircraft.json` increasing,
+  piaware connected to FlightAware.
+- Alerting through the channel from question 7, built after approval.
+- README: rollback by reverting the commit; test once on purpose.
