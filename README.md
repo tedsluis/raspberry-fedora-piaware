@@ -1,14 +1,152 @@
 # raspberry-fedora-piaware
 
-A Raspberry Pi 4B (8 GB) booting Fedora 45 from a USB SSD and running a
-PiAware ADS-B feeder as Podman quadlets, deployed by
+A Raspberry Pi 4B (8 GB) that boots Fedora Server 45 from a USB SSD and runs
+a PiAware ADS-B feeder as rootful Podman quadlets, deployed by
 [Materia](https://primamateria.systems) from this repository.
 
 Updates arrive as Renovate pull requests, are tested in GitHub Actions,
-auto-merged, rolled out by Materia on the Pi and verified by a health check.
+merged automatically, rolled out by Materia on the Pi and verified by a
+health check. After the first installation no manual work is needed.
 
-**Status:** work in progress. See [docs/STATUS.md](docs/STATUS.md) for
-progress and [docs/PLAN.md](docs/PLAN.md) for the plan.
+Progress and open points: [docs/STATUS.md](docs/STATUS.md). Design decisions
+and deviations from upstream documentation: [docs/PLAN.md](docs/PLAN.md).
 
-Setup, rebuild-from-scratch and rollback instructions will be added here as
-the phases are completed.
+## How it works
+
+```
+Renovate PR -> GitHub Actions (lint + arm64 integration) -> automerge to main
+                                                                 |
+Pi: materia-update.timer (every 15 min) -> materia update <------+
+        -> quadlets restarted -> adsb-healthcheck.service
+```
+
+| Part | What | Where |
+|------|------|-------|
+| ultrafeeder | readsb on the RTL2832U stick, tar1090 map on port 8080 | `components/ultrafeeder` |
+| piaware | feeds FlightAware, returns MLAT results, SkyAware on port 8081 | `components/piaware` |
+| materia | Materia's own quadlet and timer | `components/materia` |
+| healthcheck | checks the stack after each rollout and every 15 minutes | `components/healthcheck` |
+| host baseline | users, ssh, firewall, updates, Materia bootstrap | `ansible/host.yml` |
+
+Images are pinned as `tag@sha256:digest`. Versions change only through git;
+`podman auto-update` is disabled.
+
+## Repository layout
+
+```
+MANIFEST.toml          which host runs which Materia components
+components/            Materia components (quadlets, units, scripts)
+attributes/            sops-encrypted secrets for the Pi
+ci/                    integration test, test attributes, test host image
+ansible/               host baseline playbook
+scripts/               recovery card and secrets helpers
+.github/workflows/     CI
+renovate.json          update policy
+```
+
+## Secrets
+
+The station coordinates and the FlightAware feeder id are stored encrypted
+with [sops](https://github.com/getsops/sops) and an age key in
+`attributes/raspberry-fedora-piaware.enc.yml`. Materia hands them to the
+containers as Podman secrets, so they are not in the quadlet files or in
+`podman inspect`.
+
+The age private key exists in two places only: `/etc/materia/key.txt` on the
+Pi and `~/.config/sops/age/keys.txt` on the owner's workstation. Keep a
+backup of it. To change the secrets, run in your own terminal:
+
+```
+PI_HOST=<address> scripts/set-secrets.sh
+```
+
+and commit the resulting file. CI never sees these secrets; it uses
+`ci/attributes/vault.toml` with fake values.
+
+## Rebuilding from scratch
+
+Tools on the workstation (Fedora): `arm-image-installer`, `age`,
+`ShellCheck`, `yamllint`, `gh`, plus a repo-local Ansible and sops:
+
+```
+/usr/bin/python3 -m venv .venv
+.venv/bin/pip install 'ansible-core>=2.22'
+.venv/bin/ansible-galaxy collection install -p .venv/collections -r ansible/requirements.yml
+mkdir -p .tools   # put the sops binary from the sops releases page in .tools/sops
+```
+
+1. **Bootloader.** Write the recovery card and boot the Pi from it once,
+   until the screen shows PASS and the green LED blinks rapidly:
+
+   ```
+   scripts/make-eeprom-recovery-card.sh /dev/sdX
+   ```
+
+   The script uses the "SD Card Boot" image (`BOOT_ORDER=0xf41`: SD first,
+   then USB).
+
+2. **Fedora on the SSD.** Download the Fedora Server 45 aarch64 raw image,
+   verify it against the signed CHECKSUM file, then, after checking the
+   device name with `lsblk`:
+
+   ```
+   sudo arm-image-installer --image=Fedora-Server-Host-Generic-45-1.4.aarch64.raw.xz \
+       --target=rpi4 --media=/dev/sdX --resizefs --addkey=$HOME/.ssh/id_rsa.pub --norootpass
+   ```
+
+   Connect the SSD to a blue USB 3 port, plug in the network cable and power
+   on. The console shows an `initial-setup` menu; ignore it, the playbook
+   disables it.
+
+3. **Host baseline.** The first run connects as root, later runs as the
+   admin user:
+
+   ```
+   PI_HOST=<address> PI_USER=root .venv/bin/ansible-playbook ansible/host.yml
+   PI_HOST=<address> .venv/bin/ansible-playbook ansible/host.yml
+   ```
+
+   The playbook is idempotent. It also copies the age key to the Pi and runs
+   Materia once; from then on Materia's timer takes over and deploys
+   everything on `main`.
+
+4. **Secrets.** If the age key was lost, create a new one with
+   `age-keygen -o ~/.config/sops/age/keys.txt`, put its public key in
+   `.sops.yaml`, run `scripts/set-secrets.sh` and rerun the playbook. A new
+   feeder id must be claimed at FlightAware; an existing id can be entered
+   instead.
+
+## Daily operation
+
+On the Pi:
+
+```
+sudo materia plan                         # what would change
+sudo systemctl start materia-update       # roll out now instead of waiting
+journalctl -u materia-update -u adsb-healthcheck
+sudo podman ps                            # container and health state
+```
+
+The operating system updates itself every night around 04:00
+(`dnf5-automatic`) and reboots when needed.
+
+## Rolling back
+
+Materia deploys whatever is on `main`, so a rollback is a revert:
+
+```
+git revert <bad commit>
+```
+
+Open a pull request with the revert; once CI is green it merges and the Pi
+returns to the previous version within 15 minutes. In an emergency the owner
+can push the revert directly to `main` and run
+`sudo systemctl start materia-update` on the Pi.
+
+## Testing
+
+`ci/run-integration.sh` runs the same integration test as GitHub Actions on
+a workstation with rootful Podman: a Fedora 45 systemd container deploys the
+repository with Materia using the CI attributes, without an SDR, with a
+dummy feeder id and without a route to the internet, and injects Beast
+frames into ultrafeeder.
