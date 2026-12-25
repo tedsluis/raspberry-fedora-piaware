@@ -1,6 +1,7 @@
 # Plan
 
-Items marked **OPEN** still need an answer or a decision.
+All phases below are implemented; `docs/STATUS.md` tracks what is proven and
+what is still open. This document records the design and the reasons.
 
 Upstream facts below were checked on 2026-12-25. "Unverified" means the
 documentation did not settle it and it must be tested.
@@ -15,7 +16,7 @@ documentation did not settle it and it must be tested.
 | 4 | Antenna height | 8 m above sea level; coordinates entered encrypted by the owner |
 | 5 | Network | Wired, DHCP reservation on the MAC (address in `local/host-facts.md`); hostname `raspberry-fedora-piaware` |
 | 6 | GitHub repo | `tedsluis/raspberry-fedora-piaware`, public, ssh remote; no deploy key needed |
-| 7 | Alert channel | ntfy; topic still to be created |
+| 7 | Alert channel | ntfy.sh topic; URL stored encrypted in the attributes |
 | 8 | Secrets engine | SOPS with an age key; key only on the Pi and with the owner |
 
 ## Deviations from the original brief
@@ -65,6 +66,12 @@ documentation did not settle it and it must be tested.
   enclosure instead of the ~954 GiB disk first seen on the Pi.
 - **Ansible needs to be recent.** Python 3.15 on the Pi requires
   ansible-core 2.22+; it lives in a repo-local `.venv`.
+- **CI runs the test as a systemd unit.** Nested Podman inside the test
+  host needs a proper cgroup, so `ci/run-integration.sh` starts the test
+  with `systemd-run`. The containers use an internal network instead of a
+  separate one for piaware.
+- **Alerts on state changes only.** The health check and Materia failures
+  notify ntfy once on failure and once on recovery, not on every run.
 - **`actionlint` is not packaged in Fedora**; it runs in CI and locally via
   a container.
 
