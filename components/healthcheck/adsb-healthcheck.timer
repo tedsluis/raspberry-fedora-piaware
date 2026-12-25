@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the health of the ADS-B stack periodically
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*:7/15
+Unit=adsb-healthcheck.service
+
+[Install]
+WantedBy=timers.target

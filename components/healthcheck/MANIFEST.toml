@@ -1,0 +1,5 @@
+# Verifies the ADS-B stack after every Materia run and every 15 minutes.
+
+[[Services]]
+Service = "adsb-healthcheck.timer"
+Type = "unit"

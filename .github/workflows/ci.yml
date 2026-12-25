@@ -30,7 +30,7 @@ jobs:
           -color
 
       - name: shellcheck
-        run: shellcheck scripts/*.sh ci/*.sh ansible/files/materia
+        run: shellcheck scripts/*.sh ci/*.sh ansible/files/materia components/*/*.sh
 
       - name: yamllint
         run: yamllint --strict .

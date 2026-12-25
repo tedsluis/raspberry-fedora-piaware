@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the health of the ADS-B stack
+After=ultrafeeder.service piaware.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/adsb-healthcheck.sh
