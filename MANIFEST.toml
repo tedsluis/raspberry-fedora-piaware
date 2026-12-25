@@ -4,4 +4,4 @@ Components = ["materia", "ultrafeeder", "piaware", "healthcheck"]
 
 # Host used by the CI integration test (no SDR, no FlightAware).
 [Hosts.ci]
-Components = ["ultrafeeder", "piaware"]
+Components = ["ultrafeeder", "piaware", "healthcheck"]

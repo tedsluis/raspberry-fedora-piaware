@@ -1,4 +1,5 @@
-# Verifies the ADS-B stack after every Materia run and every 15 minutes.
+# Verifies the ADS-B stack after every Materia run and every 15 minutes, and
+# reports state changes to ntfy. The topic URL is an encrypted attribute.
 
 [[Services]]
 Service = "adsb-healthcheck.timer"

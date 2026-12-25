@@ -4,6 +4,8 @@ components:
         longitude: ENC[AES256_GCM,data:jW6WpG+oEA==,iv:INjTKCAMJXYmN7JtbU3MgYpz5Bie1Alla/2fy6JKKYs=,tag:Me5hQGNTPPlgwqeEGwiZ1Q==,type:str]
     piaware:
         feederId: ENC[AES256_GCM,data:AsKQW1UazEN5AySFhttT7G+geBRx65pDkmCmZRCauWrgS+xy,iv:wNyJfBEW7ymzoUBZE3/JIxo/OiDSQvcyucBGZBQKCLg=,tag:wp8gWzorIt5TV7poPLdCew==,type:str]
+    healthcheck:
+        ntfyUrl: ENC[AES256_GCM,data:5vEfcmFm4U7c6QCiJsKzgvqaCv7fg0Nptd411YRy0Pd3ozISeZUnnP1BsyKU89jKOQ==,iv:2ZIFJmWIu9Q5+gbAhFzVjB/it2uIVfx/Av9CrxYFxh0=,tag:ovVmEg2mEV57d40N0Hgc6g==,type:str]
 sops:
     age:
         - enc: |
@@ -15,7 +17,7 @@ sops:
             HLYU9A4wWnBA1kpbDT7DVhbQoDkZICO61+pIHiWLYqkgBCDSlzDAzg==
             -----END AGE ENCRYPTED FILE-----
           recipient: age16ls8fdtxx4pawlnuylteyy5gqxr8epfljue3d6wh2kw8awhej4tszx63jh
-    lastmodified: "2026-12-25T17:00:51Z"
-    mac: ENC[AES256_GCM,data:Atzpvm6ZhA7X5wyPc1gjWeuXS29GBQ9/ylzD44OE+2Uw5l+VYvXhTnCqM8nD2kMRVImiowgBpiSzE1ew3dSgd++G3dF+PaahogPmIPJ2tvBVHFwNPDMYWbJ3Xxzy/+LxDX0AYNArEnijiRYODWfLbXK44rRbOFYahL+fP0XxPes=,iv:6w+Pj6Zicv3Xay38Nr954cLmSFn+sJuH/thNmTEpYqY=,tag:dtoIWxNbBqLBqd8LzvApdg==,type:str]
+    lastmodified: "2026-12-25T20:14:38Z"
+    mac: ENC[AES256_GCM,data:CFVrBLTJRO6e3XEJcUdsXaUzN2WVKjKt9dbznEa7/iJHIfodMDCHjaMe//H1QHWnwYu7trsqYnmK143SJrjG0w+gxyBISt4sY4+5bkfOV/rPqBMU3hhCuqEX+JTN2O+G79Swkq0jkbwYRQybh52EJU9iwhtNO71zxyC+KeQ32Tw=,iv:18LeWZQuJkV1Aqq7hNBKMW4S1VSmARaaUhiGrWesTfM=,tag:f0gQJW9qB3/+D/0oUsNCVQ==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3

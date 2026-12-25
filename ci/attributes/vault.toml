@@ -9,3 +9,7 @@ networkInternal = true
 [components.piaware]
 feederId = "00000000-0000-0000-0000-000000000000"
 healthcheckEnabled = false
+
+[components.healthcheck]
+# Empty: CI never sends notifications.
+ntfyUrl = ""

@@ -125,6 +125,13 @@ wait_for "piaware is connected to the ultrafeeder Beast output" 300 \
 step "ultrafeeder health"
 wait_for "ultrafeeder is healthy" 300 ultrafeeder_healthy
 
+step "health check units"
+systemctl cat adsb-healthcheck.service materia-failed.service materia-ok.service >/dev/null
+systemd-analyze verify adsb-healthcheck.service materia-failed.service materia-ok.service
+[[ "$(systemctl is-enabled adsb-healthcheck.timer)" == enabled ]]
+NTFY_URL="" /usr/local/bin/adsb-notify.sh ci-test fail "not sent"
+echo "ok: health check units are installed and valid"
+
 step "result"
 podman ps
 echo "Integration test passed."
