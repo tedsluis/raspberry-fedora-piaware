@@ -13,3 +13,6 @@ secrets-plain/
 *.raw.xz
 *.img
 *.zip
+
+# Local Ansible environment
+.venv/

@@ -1,0 +1,338 @@
+---
+# Baseline configuration of the Pi. Idempotent: a second run changes nothing.
+#
+# First run (only root exists on a fresh image):
+#   PI_HOST=<address> PI_USER=root ansible-playbook -i ansible/inventory.yml ansible/host.yml
+# Later runs:
+#   PI_HOST=<address> ansible-playbook -i ansible/inventory.yml ansible/host.yml
+- name: Baseline configuration of the PiAware host
+  hosts: all
+  become: true
+  vars:
+    host_name: raspberry-fedora-piaware
+    host_timezone: Europe/Amsterdam
+    admin_user: tedsluis
+    admin_pubkey: "{{ lookup('ansible.builtin.file', '~/.ssh/id_rsa.pub') }}"
+    # tar1090 map (ultrafeeder) and SkyAware (piaware)
+    web_ports: [8080, 8081]
+    # Nightly window for unattended OS updates, including a reboot if needed
+    auto_update_time: "04:00"
+    lan_cidr: "{{ ansible_facts.default_ipv4.network }}/{{ ansible_facts.default_ipv4.prefix }}"
+    dvb_modules:
+      - dvb_core
+      - dvb_usb_rtl2832u
+      - dvb_usb_rtl28xxu
+      - dvb_usb_v2
+      - r820t
+      - rtl2830
+      - rtl2832
+      - rtl2832_sdr
+      - rtl2838
+
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.systemd_service:
+        name: sshd
+        state: reloaded
+
+    - name: Reload firewalld
+      ansible.builtin.systemd_service:
+        name: firewalld
+        state: reloaded
+
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+  tasks:
+    # --- identity and time -------------------------------------------------
+    - name: Set the hostname
+      ansible.builtin.hostname:
+        name: "{{ host_name }}"
+        use: systemd
+
+    - name: Set the timezone
+      community.general.timezone:
+        name: "{{ host_timezone }}"
+
+    - name: Enable time synchronisation
+      ansible.builtin.systemd_service:
+        name: chronyd
+        enabled: true
+        state: started
+
+    # --- boot clock --------------------------------------------------------
+    # The Pi has no hardware clock. systemd starts the clock at the newest of
+    # its build time and the mtime of /usr/lib/clock-epoch. Without this the
+    # boot timestamp lies months in the past and "dnf needs-restarting" asks
+    # for a reboot after every boot.
+    - name: Install the service that saves the clock for the next boot
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/clock-epoch-save.service
+        content: |
+          # Managed by ansible/host.yml
+          [Unit]
+          Description=Save the current time as the clock epoch for the next boot
+          ConditionPathIsReadWrite=/usr/lib
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/bin/touch /usr/lib/clock-epoch
+          ExecStop=/usr/bin/touch /usr/lib/clock-epoch
+
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Install the timer that saves the clock hourly
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/clock-epoch-save.timer
+        content: |
+          # Managed by ansible/host.yml
+          [Unit]
+          Description=Save the clock epoch hourly (covers power loss)
+
+          [Timer]
+          OnCalendar=hourly
+          Unit=clock-epoch-touch.service
+
+          [Install]
+          WantedBy=timers.target
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Install the hourly clock save job
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/clock-epoch-touch.service
+        content: |
+          # Managed by ansible/host.yml
+          [Unit]
+          Description=Save the current time as the clock epoch
+          After=time-sync.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/bin/touch /usr/lib/clock-epoch
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Apply the clock units
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable saving the clock at shutdown
+      ansible.builtin.systemd_service:
+        name: clock-epoch-save.service
+        enabled: true
+        state: started
+
+    - name: Enable saving the clock hourly
+      ansible.builtin.systemd_service:
+        name: clock-epoch-save.timer
+        enabled: true
+        state: started
+
+    # --- first-boot wizard -------------------------------------------------
+    - name: Disable the console initial-setup wizard
+      ansible.builtin.systemd_service:
+        name: initial-setup.service
+        enabled: false
+        state: stopped
+
+    # --- admin user and ssh ------------------------------------------------
+    - name: Create the admin user
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        groups: wheel
+        append: true
+        shell: /bin/bash
+        password_lock: true
+
+    - name: Install the admin user's public key
+      ansible.posix.authorized_key:
+        user: "{{ admin_user }}"
+        key: "{{ admin_pubkey }}"
+
+    - name: Allow the admin user to use sudo without a password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/10-{{ admin_user }}
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+
+    - name: Allow ssh logins with keys only
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-keys-only.conf
+        content: |
+          # Managed by ansible/host.yml
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitEmptyPasswords no
+          PermitRootLogin prohibit-password
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload sshd
+
+    # --- packages and updates ----------------------------------------------
+    - name: Upgrade all packages
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        update_cache: true
+        update_only: true
+
+    - name: Install required packages
+      ansible.builtin.dnf:
+        name:
+          - podman
+          - firewalld
+          - python3-firewall
+          - dnf5-plugin-automatic
+          - jq
+        state: present
+
+    - name: Check whether a reboot is needed
+      ansible.builtin.command: dnf needs-restarting -r
+      register: needs_restarting
+      changed_when: false
+      failed_when: needs_restarting.rc not in [0, 1]
+
+    - name: Reboot after updates
+      ansible.builtin.reboot:
+        reboot_timeout: 900
+      when: needs_restarting.rc == 1
+
+    # --- podman ------------------------------------------------------------
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+
+    - name: Check the versions Materia requires
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.packages['podman'][0].version is version('5.4', '>=')
+          - ansible_facts.packages['systemd'][0].version is version('254', '>=')
+        fail_msg: Materia needs Podman 5.4+ and systemd 254+
+        quiet: true
+
+    - name: Enable the Podman API socket (used by Materia)
+      ansible.builtin.systemd_service:
+        name: podman.socket
+        enabled: true
+        state: started
+
+    - name: Keep podman auto-update disabled (versions change through git only)
+      ansible.builtin.systemd_service:
+        name: podman-auto-update.timer
+        enabled: false
+        state: stopped
+
+    # --- SDR ---------------------------------------------------------------
+    - name: Keep the DVB drivers away from the RTL2832U stick
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/exclusions-rtl2832.conf
+        content: |
+          # Managed by ansible/host.yml
+          {% for module in dvb_modules %}
+          blacklist {{ module }}
+          install {{ module }} /bin/false
+          {% endfor %}
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Unload DVB drivers that are already loaded
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: absent
+      loop: "{{ dvb_modules | reverse | list }}"
+      failed_when: false
+
+    - name: Let containers use host devices under SELinux (USB SDR)
+      ansible.posix.seboolean:
+        name: container_use_devices
+        state: true
+        persistent: true
+
+    # --- firewall ----------------------------------------------------------
+    - name: Enable firewalld
+      ansible.builtin.systemd_service:
+        name: firewalld
+        enabled: true
+        state: started
+
+    - name: Close the Cockpit port
+      ansible.posix.firewalld:
+        service: cockpit
+        state: disabled
+        permanent: true
+        immediate: true
+
+    - name: Open the web interfaces for the local network only
+      ansible.posix.firewalld:
+        rich_rule: >-
+          rule family="ipv4" source address="{{ lan_cidr }}"
+          port port="{{ item }}" protocol="tcp" accept
+        state: enabled
+        permanent: true
+        immediate: true
+      loop: "{{ web_ports }}"
+
+    # --- unattended OS updates ---------------------------------------------
+    - name: Configure dnf5 automatic updates
+      ansible.builtin.copy:
+        dest: /etc/dnf/automatic.conf
+        content: |
+          # Managed by ansible/host.yml
+          [commands]
+          upgrade_type = default
+          download_updates = yes
+          apply_updates = yes
+          reboot = when-needed
+
+          [emitters]
+          emit_via = stdio
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create the timer override directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/dnf5-automatic.timer.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Run automatic updates in the nightly window
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/dnf5-automatic.timer.d/10-schedule.conf
+        content: |
+          # Managed by ansible/host.yml
+          [Timer]
+          OnCalendar=
+          OnCalendar=*-*-* {{ auto_update_time }}
+          RandomizedDelaySec=30m
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Apply unit changes before enabling the timer
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the automatic update timer
+      ansible.builtin.systemd_service:
+        name: dnf5-automatic.timer
+        enabled: true
+        state: started

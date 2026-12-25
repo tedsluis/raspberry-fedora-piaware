@@ -4,8 +4,8 @@ Last updated: 2026-12-25
 
 ## Current phase
 
-Phase 2 (Fedora 45 on the SSD). The image is written; waiting for the owner
-to move the SSD to the Pi and power it on (STOP, physical).
+Phase 4 (stack as quadlets with Materia). Components are drafted in
+`components/`; secrets, Materia installation and first rollout are next.
 
 ## Done
 
@@ -36,20 +36,39 @@ to move the SSD to the Pi and power it on (STOP, physical).
   `/root/.ssh/authorized_keys`; the root password is locked (`!`), not empty;
   `initial-setup.service` is enabled on the image.
 
+- Phase 1 closed: bootloader date read under Fedora is 2026-11-17.
+- Phase 2 closed: Fedora Server 45 boots from the SSD (`uas`, no I/O
+  errors), root filesystem uses the whole disk, ssh with key works.
+- Phase 3 closed: `ansible/host.yml` applied; a repeat run reports
+  `changed=0`. Run it with the repo-local Ansible:
+  `PI_HOST=<address> .venv/bin/ansible-playbook ansible/host.yml`
+  (create `.venv` with `/usr/bin/python3 -m venv .venv`, then
+  `pip install 'ansible-core>=2.22'` and
+  `ansible-galaxy collection install -p .venv/collections -r ansible/requirements.yml`;
+  the pyenv Python 3.11 and Ansible 2.19 on the workstation are too old for
+  Python 3.15 on the Pi).
+- The Pi has no hardware clock; `clock-epoch-save` units keep the boot clock
+  sane so `dnf needs-restarting` and `dnf5-automatic` do not reboot needlessly.
+
 ## Waiting for the owner
 
-- Connect the SSD to a blue USB 3 port on the Pi, plug in the network cable
-  and power on.
-- `gh` uses a `GITHUB_TOKEN` environment variable that produced an invalid
-  Authorization header earlier; to be re-checked before phase 5.
+- `gh` uses an invalid `GITHUB_TOKEN` environment variable (needed from
+  phase 5).
 - Create the ntfy topic (needed in phase 7).
+
+## Open technical points
+
+- Podman publishes ports outside the firewalld zones; verify in phase 4 that
+  the web ports are really limited to the LAN.
+- Root can still log in over ssh with the key (`prohibit-password`).
+- The sdr-enthusiasts images carry no healthcheck (OCI format); the quadlets
+  define `HealthCmd` explicitly.
 
 ## Not started
 
-- Phase 3 to 7.
+- Phase 5 to 7.
 
 ## Notes for the next session
 
 - Host facts such as the MAC, IP address and disk serial are in
   `local/host-facts.md` (gitignored).
-- Phase 1 is not closed until the bootloader date is read under Fedora.
