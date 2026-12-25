@@ -4,8 +4,8 @@ Last updated: 2026-12-25
 
 ## Current phase
 
-Phase 4 (stack as quadlets with Materia). Components are drafted in
-`components/`; secrets, Materia installation and first rollout are next.
+Phase 5 (CI in GitHub Actions). Phase 4 is running on the Pi; two of its
+checks still depend on the owner (see below).
 
 ## Done
 
@@ -50,23 +50,40 @@ Phase 4 (stack as quadlets with Materia). Components are drafted in
 - The Pi has no hardware clock; `clock-epoch-save` units keep the boot clock
   sane so `dnf needs-restarting` and `dnf5-automatic` do not reboot needlessly.
 
+- Phase 4: `materia plan` reviewed, `materia update` applied. Both services
+  run as quadlets; ultrafeeder is healthy and decodes aircraft from the
+  RTL2832U stick; piaware is logged in to FlightAware and sends messages. A
+  repeat run of `materia-update.service` reports "Nothing to do". The timer
+  runs every 15 minutes. Secrets are Podman secrets (masked in
+  `podman inspect`, absent from the quadlet files). No SELinux denials.
+  Map: port 8080. SkyAware: port 8081.
+
 ## Waiting for the owner
 
-- `gh` uses an invalid `GITHUB_TOKEN` environment variable (needed from
-  phase 5).
+- Set the station location and height on the FlightAware "My ADS-B" page;
+  MLAT stays off until then. Phase 4 closes when MLAT is active.
+- Decide on the two open points below (firewall, coordinates in the journal).
+- `gh` uses an invalid `GITHUB_TOKEN` environment variable (needed for
+  branch protection in phase 5).
 - Create the ntfy topic (needed in phase 7).
+- Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
 
 ## Open technical points
 
-- Podman publishes ports outside the firewalld zones; verify in phase 4 that
-  the web ports are really limited to the LAN.
+- Podman's port publishing bypasses the firewalld zone: ports 8080 and 8081
+  are reachable from any source that can route to the Pi, not only the LAN
+  subnet. Fixing it needs firewalld `StrictForwardPorts=yes` plus static
+  container addresses.
+- readsb prints the coordinates at start-up, so they are in the journal on
+  the Pi (readable by root and wheel). They are not in git or CI.
 - Root can still log in over ssh with the key (`prohibit-password`).
-- The sdr-enthusiasts images carry no healthcheck (OCI format); the quadlets
-  define `HealthCmd` explicitly.
+- piaware's health state needs up to 2 hours (upstream start period).
+- `adsb-healthcheck.service` is referenced by the Materia unit but only
+  arrives in phase 7 (the failure is ignored).
 
 ## Not started
 
-- Phase 5 to 7.
+- Phase 6 and 7.
 
 ## Notes for the next session
 
