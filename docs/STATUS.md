@@ -16,7 +16,7 @@ rollback test.
       the host configuration can be reapplied from the repo
       (`ansible/host.yml`, repeat run `changed=0`).
 - [x] ultrafeeder and piaware run as quadlets deployed by Materia;
-      FlightAware shows the feeder as active (site 290950), MLAT client
+      FlightAware shows the feeder as active, MLAT client
       running.
 - [x] No secrets readable in git or CI logs (coordinates, feeder id and
       ntfy topic are sops-encrypted; CI uses fake values).
