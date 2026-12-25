@@ -1,4 +1,4 @@
-# Managed by ansible/host.yml
+# Deployed by Materia itself (component "materia").
 [Unit]
 Description=Run Materia every 15 minutes
 

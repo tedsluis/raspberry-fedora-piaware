@@ -38,6 +38,12 @@ jobs:
       - name: TOML
         run: python3 ci/check-toml.py
 
+      - name: Renovate config
+        run: >-
+          docker run --rm -v "$PWD":/usr/src/app --workdir /usr/src/app
+          ghcr.io/renovatebot/renovate:45.53.0@sha256:f547723781f99f299128c8797ac3fb903648c98892f0e69e34c04c6c73a4b872
+          renovate-config-validator --strict
+
   integration:
     name: Integration (arm64)
     runs-on: ubuntu-24.04-arm

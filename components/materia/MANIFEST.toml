@@ -1,0 +1,11 @@
+# Materia's own quadlet and timer, so that Renovate can update the Materia
+# version through git like everything else. The host playbook only bootstraps
+# the first run.
+
+[Settings]
+# Never restart the unit that is doing the update.
+NoRestart = true
+
+[[Services]]
+Service = "materia-update.timer"
+Type = "unit"

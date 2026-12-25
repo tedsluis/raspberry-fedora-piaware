@@ -5,7 +5,7 @@
 set -euo pipefail
 
 src=/src
-materia_image="$(sed -n 's/^Image=//p' "$src/ansible/files/materia-update.container")"
+materia_image="$(sed -n 's/^Image=//p' "$src/components/materia/materia-update.container")"
 
 step() { printf '\n=== %s ===\n' "$*"; }
 

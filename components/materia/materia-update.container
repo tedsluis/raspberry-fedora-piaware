@@ -1,4 +1,4 @@
-# Managed by ansible/host.yml. Based on upstream install/root/.
+# Materia manages its own schedule. Based on upstream install/root/.
 [Unit]
 Description=Materia: roll out the quadlets from git
 Wants=network-online.target

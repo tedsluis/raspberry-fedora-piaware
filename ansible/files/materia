@@ -1,12 +1,24 @@
 #!/usr/bin/env bash
 # Run a Materia command (for example "materia plan") with the same image and
 # settings as the scheduled materia-update.service. Managed by ansible/host.yml.
+#
+# MATERIA_IMAGE overrides the image; it is needed for the very first run,
+# before Materia has installed its own quadlet.
 set -euo pipefail
 
-unit=/etc/containers/systemd/materia-update.container
-image="$(sed -n 's/^Image=//p' "$unit")"
-mapfile -t volumes < <(sed -n 's/^Volume=/--volume=/p' "$unit")
+unit=/etc/containers/systemd/materia/materia-update.container
+image="${MATERIA_IMAGE:-}"
+if [[ -z "$image" ]]; then
+    image="$(sed -n 's/^Image=//p' "$unit")"
+fi
 
 exec podman run --rm --name materia-cli --network host --security-opt label=disable \
     --hostname "$(hostname)" --env-file /etc/materia/materia.env \
-    "${volumes[@]}" "$image" "$@"
+    --volume /etc/materia:/etc/materia \
+    --volume /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
+    --volume /run/podman/podman.sock:/run/podman/podman.sock \
+    --volume /var/lib/materia:/var/lib/materia \
+    --volume /etc/containers/systemd:/etc/containers/systemd \
+    --volume /usr/local/bin:/usr/local/bin \
+    --volume /etc/systemd/system:/etc/systemd/system \
+    "$image" "$@"

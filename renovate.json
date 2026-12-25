@@ -1,0 +1,52 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Amsterdam",
+  "schedule": ["* 1-5 * * *"],
+  "prHourlyLimit": 4,
+  "automerge": true,
+  "platformAutomerge": true,
+  "quadlet": {
+    "managerFilePatterns": ["/\\.container\\.gotmpl$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container images used with docker run in workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "(?<depName>(?:docker\\.io|ghcr\\.io)/[a-z0-9./-]+):(?<currentValue>[0-9][^@\\s]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "ADS-B stack images follow latest; one PR for both",
+      "matchManagers": ["quadlet"],
+      "matchPackageNames": ["ghcr.io/sdr-enthusiasts/**"],
+      "groupName": "adsb stack images"
+    },
+    {
+      "description": "The CI test host must stay on the Fedora release the Pi runs",
+      "matchPackageNames": ["quay.io/fedora/fedora"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Runner image upgrades are done by hand",
+      "matchDatasources": ["github-runners"],
+      "enabled": false
+    },
+    {
+      "description": "CI-only dependencies in one weekly PR",
+      "matchManagers": ["github-actions", "dockerfile", "custom.regex"],
+      "groupName": "ci dependencies",
+      "schedule": ["* 1-5 * * 1"]
+    }
+  ]
+}
