@@ -13,7 +13,7 @@ documentation did not settle it and it must be tested.
 | 2 | SDR stick model | Generic RTL2832U; `READSB_GAIN=auto`, no bias tee |
 | 3 | Feeder id | New one, claimed by the owner in phase 4 |
 | 4 | Antenna height | 8 m above sea level; coordinates entered encrypted by the owner |
-| 5 | Network | Wired, DHCP reservation on the MAC (address in `local/host-facts.md`); hostname OPEN (spelling to confirm) |
+| 5 | Network | Wired, DHCP reservation on the MAC (address in `local/host-facts.md`); hostname `raspberry-fedora-piaware` |
 | 6 | GitHub repo | `tedsluis/raspberry-fedora-piaware`, public, ssh remote; no deploy key needed |
 | 7 | Alert channel | ntfy; topic still to be created |
 | 8 | Secrets engine | SOPS with an age key; key only on the Pi and with the owner |
