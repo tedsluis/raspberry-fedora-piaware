@@ -1,7 +1,6 @@
 # Plan
 
-Draft: written before the owner answered the open questions. Items marked
-**OPEN** depend on those answers or on a decision.
+Items marked **OPEN** still need an answer or a decision.
 
 Upstream facts below were checked on 2026-12-25. "Unverified" means the
 documentation did not settle it and it must be tested.
@@ -10,14 +9,14 @@ documentation did not settle it and it must be tested.
 
 | # | Question | Answer |
 |---|----------|--------|
-| 1 | microSD card available (reader is present)? | OPEN |
-| 2 | SDR stick model | OPEN |
-| 3 | Reuse an existing feeder id or create a new one | OPEN |
-| 4 | Antenna height (coordinates are entered encrypted by the owner) | OPEN |
-| 5 | Wired DHCP? hostname? fixed IP? | OPEN |
-| 6 | GitHub repo exists? public or private? | OPEN |
-| 7 | Alert channel for failed rollout or health check | OPEN |
-| 8 | Secrets engine: plain age (as requested) or SOPS with an age key (upstream recommendation) | OPEN, proposal: SOPS + age |
+| 1 | microSD card available? | Yes, 59.5 GB card in the workstation reader; route A |
+| 2 | SDR stick model | Generic RTL2832U; `READSB_GAIN=auto`, no bias tee |
+| 3 | Feeder id | New one, claimed by the owner in phase 4 |
+| 4 | Antenna height | 8 m above sea level; coordinates entered encrypted by the owner |
+| 5 | Network | Wired, DHCP reservation on the MAC (address in `local/host-facts.md`); hostname OPEN (spelling to confirm) |
+| 6 | GitHub repo | `tedsluis/raspberry-fedora-piaware`, public, ssh remote; no deploy key needed |
+| 7 | Alert channel | ntfy; topic still to be created |
+| 8 | Secrets engine | SOPS with an age key; key only on the Pi and with the owner |
 
 ## Deviations from the original brief
 

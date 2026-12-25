@@ -4,32 +4,36 @@ Last updated: 2026-12-25
 
 ## Current phase
 
-Phase 0 (repository and plan), waiting for the owner's answers to the open
-questions in `docs/PLAN.md`.
+Phase 1 (EEPROM update, route A). The recovery card is written and verified;
+waiting for the owner to boot the Pi from it (STOP, physical).
 
 ## Done
 
-- Inventory of the workstation (Fedora 45, Podman 6.2.0, passwordless sudo).
-- Installed on the workstation: `gh`, `arm-image-installer`, `nmap`,
-  `rpi-imager`, `age`, `ShellCheck`, `yamllint`. `actionlint` is not in the
+- Phase 0: repository, conventions, plan; pushed to GitHub by the owner.
+- Workstation tools installed (`gh`, `arm-image-installer`, `nmap`,
+  `rpi-imager`, `age`, `ShellCheck`, `yamllint`); `actionlint` is not in the
   Fedora repos.
-- Upstream documentation checked for Materia, Fedora 45 image, Raspberry Pi
-  EEPROM, sdr-enthusiasts images, Renovate and GitHub Actions; deviations are
-  recorded in `docs/PLAN.md`.
-- Local git repository initialised with the base documents.
+- Upstream documentation checked; deviations are in `docs/PLAN.md`.
+- Open questions answered (see `docs/PLAN.md`), except the hostname spelling.
+- Phase 1: recovery image `v2026.11.17-2711-0138c0` ("SD Card Boot",
+  `BOOT_ORDER=0xf41`) written to the microSD card with
+  `scripts/make-eeprom-recovery-card.sh` steps and verified by read-back.
 
 ## Waiting for the owner
 
-- Answers to open questions 1 to 8 in `docs/PLAN.md`.
-- `gh auth login` on the workstation.
+- Boot the Pi once from the recovery card, then remove the card.
+- Confirm the hostname spelling.
+- `gh auth status` fails with an invalid Authorization header; log in again
+  with `gh auth login`.
+- Create the ntfy topic (needed in phase 7).
 
 ## Not started
 
-- Phase 1 to 7. Nothing has been written to any disk; the Pi has not been
-  touched; nothing has been pushed and no GitHub repository was created.
+- Phase 2 to 7. The Fedora image download and verification runs on the
+  workstation in `~/Downloads/fedora-pi-image/`.
 
 ## Notes for the next session
 
 - The SSD is not connected to the workstation yet.
-- Host facts such as the MAC address are in `local/host-facts.md`
+- Host facts such as the MAC and IP address are in `local/host-facts.md`
   (gitignored).
