@@ -49,8 +49,14 @@ fi
 
 mkdir -p "$(dirname "$vault")"
 cd "$repo"
-printf 'components:\n  ultrafeeder:\n    latitude: "%s"\n    longitude: "%s"\n  piaware:\n    feederId: "%s"\n' \
-    "$latitude" "$longitude" "$feeder_id" |
+read -r -p "ntfy topic URL for alerts (e.g. https://ntfy.sh/<long-random-topic>): " ntfy_url
+if ! [[ "$ntfy_url" =~ ^https://[^[:space:]]+$ ]]; then
+    echo "The ntfy URL must start with https://" >&2
+    exit 1
+fi
+
+printf 'components:\n  ultrafeeder:\n    latitude: "%s"\n    longitude: "%s"\n  piaware:\n    feederId: "%s"\n  healthcheck:\n    ntfyUrl: "%s"\n' \
+    "$latitude" "$longitude" "$feeder_id" "$ntfy_url" |
     "$sops" encrypt --filename-override "$vault" --input-type yaml --output-type yaml /dev/stdin >"$vault.tmp"
 mv "$vault.tmp" "$vault"
 echo "Encrypted secrets written to ${vault#"$repo"/}. Commit and push that file."

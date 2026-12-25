@@ -3,10 +3,11 @@
 Description=Materia: roll out the quadlets from git
 Wants=network-online.target
 After=network-online.target podman.socket
+OnFailure=materia-failed.service
 
 [Service]
 Type=oneshot
-ExecStartPost=-/usr/bin/systemctl start --no-block adsb-healthcheck.service
+ExecStartPost=-/usr/bin/systemctl start --no-block materia-ok.service adsb-healthcheck.service
 
 [Container]
 Image=ghcr.io/stryan/materia:v0.8.3@sha256:fc0b521e031932d935915f5fb97c06638cdda7f2b73a0cba5939a5662b3440ff

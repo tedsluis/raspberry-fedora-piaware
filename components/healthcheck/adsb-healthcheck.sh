@@ -8,7 +8,6 @@
 set -uo pipefail
 
 retry_seconds="${RETRY_SECONDS:-600}"
-state_dir=/var/lib/adsb-healthcheck
 failures=()
 
 retry() {
@@ -54,11 +53,12 @@ check "ultrafeeder is healthy" ultrafeeder_healthy
 check "readsb message counter increases" messages_increase
 check "piaware is connected to FlightAware and feeding" piaware_feeding
 
-mkdir -p "$state_dir"
+notify=/usr/local/bin/adsb-notify.sh
 if ((${#failures[@]} > 0)); then
-    printf '%s\n' "${failures[@]}" >"$state_dir/failed"
-    echo "ADS-B health check failed: ${failures[*]}"
+    summary="$(printf '%s; ' "${failures[@]}")"
+    echo "ADS-B health check failed: $summary"
+    "$notify" health fail "ADS-B health check failed: ${summary%; }"
     exit 1
 fi
-rm -f "$state_dir/failed"
+"$notify" health ok "ADS-B stack is healthy again."
 echo "ADS-B stack is healthy."

@@ -4,4 +4,5 @@ After=ultrafeeder.service piaware.service
 
 [Service]
 Type=oneshot
+EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
 ExecStart=/usr/local/bin/adsb-healthcheck.sh

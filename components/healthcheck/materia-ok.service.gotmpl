@@ -1,0 +1,7 @@
+[Unit]
+Description=Report a successful Materia run
+
+[Service]
+Type=oneshot
+EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
+ExecStart=/usr/local/bin/adsb-notify.sh materia ok "Materia rollout works again."
