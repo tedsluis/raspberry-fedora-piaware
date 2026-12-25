@@ -4,8 +4,8 @@ Last updated: 2026-12-25
 
 ## Current phase
 
-Phase 2 (Fedora 45 on the SSD). Waiting for the owner to connect the SSD to
-the workstation (STOP, physical).
+Phase 2 (Fedora 45 on the SSD). The image is written; waiting for the owner
+to move the SSD to the Pi and power it on (STOP, physical).
 
 ## Done
 
@@ -28,11 +28,20 @@ the workstation (STOP, physical).
   `~/Downloads/fedora-pi-image/`; signature and sha256 verified.
 - Pushing to `origin/main` is approved by the owner.
 
+- Phase 2: the owner chose a different disk than the one first seen on the
+  Pi: a 128 GB NVMe SSD in a Realtek RTL9210 USB enclosure (`0bda:9210`).
+  Image written with `arm-image-installer --target=rpi4 --resizefs --addkey
+  --norootpass`. Verified: partitions 500M FAT16 ESP, 2G ext4 boot, 116.8G
+  LVM (`systemVG/LVRoot`, XFS grown to 116.78 GiB); the public key is in
+  `/root/.ssh/authorized_keys`; the root password is locked (`!`), not empty;
+  `initial-setup.service` is enabled on the image.
+
 ## Waiting for the owner
 
-- Connect the SSD to the workstation.
-- `gh auth status` fails with an invalid Authorization header; log in again
-  with `gh auth login` (needed from phase 5).
+- Connect the SSD to a blue USB 3 port on the Pi, plug in the network cable
+  and power on.
+- `gh` uses a `GITHUB_TOKEN` environment variable that produced an invalid
+  Authorization header earlier; to be re-checked before phase 5.
 - Create the ntfy topic (needed in phase 7).
 
 ## Not started
@@ -41,6 +50,6 @@ the workstation (STOP, physical).
 
 ## Notes for the next session
 
-- The SSD is not connected to the workstation yet.
-- Host facts such as the MAC and IP address are in `local/host-facts.md`
-  (gitignored).
+- Host facts such as the MAC, IP address and disk serial are in
+  `local/host-facts.md` (gitignored).
+- Phase 1 is not closed until the bootloader date is read under Fedora.
