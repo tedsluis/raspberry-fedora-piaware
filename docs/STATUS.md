@@ -4,8 +4,9 @@ Last updated: 2026-12-25
 
 ## Current phase
 
-Phase 5 (CI in GitHub Actions). Phase 4 is running on the Pi; two of its
-checks still depend on the owner (see below).
+Phase 5 and 6 (CI and Renovate). Workflows and `renovate.json` are on
+`main` and green; repository settings and the Renovate app wait for the
+owner.
 
 ## Done
 
@@ -58,15 +59,34 @@ checks still depend on the owner (see below).
   `podman inspect`, absent from the quadlet files). No SELinux denials.
   Map: port 8080. SkyAware: port 8081.
 
+- Phase 4 closed: location set on FlightAware by the owner; after one
+  piaware restart the MLAT client runs. Materia now manages its own quadlet
+  and timer (component `materia`).
+- Phase 5: `.github/workflows/ci.yml` with a lint job (actionlint,
+  shellcheck, yamllint, TOML, Renovate config) and an arm64 integration job
+  (`ci/run-integration.sh`: Fedora 45 systemd container, `materia update`
+  with `ci/attributes`, quadlet generator dry run, Beast frames injected
+  into ultrafeeder, web and piaware link checks, no internet for the
+  containers). Green on `ubuntu-24.04-arm` in about 3 minutes. The same
+  script runs locally on the workstation.
+- Phase 6: `renovate.json` validated; a local dry run detects the three
+  quadlet images (including the `.gotmpl` files), the CI base image, the
+  actions and the tool images.
+
 ## Waiting for the owner
 
-- Set the station location and height on the FlightAware "My ADS-B" page;
-  MLAT stays off until then. Phase 4 closes when MLAT is active.
-- Decide on the two open points below (firewall, coordinates in the journal).
-- `gh` uses an invalid `GITHUB_TOKEN` environment variable (needed for
-  branch protection in phase 5).
+- Approve and enable: branch protection on `main` with required checks
+  `Lint` and `Integration (arm64)`, "allow auto-merge", "delete branch on
+  merge". The current `GITHUB_TOKEN` lacks administration rights.
+- Give the Renovate GitHub app access to this repository.
 - Create the ntfy topic (needed in phase 7).
 - Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
+- Decide on the firewall and journal points below.
+
+## Still to prove
+
+- A Renovate PR runs the whole chain (CI, automerge, rollout, health check).
+- A deliberately broken change is stopped by CI.
 
 ## Open technical points
 
@@ -77,13 +97,12 @@ checks still depend on the owner (see below).
 - readsb prints the coordinates at start-up, so they are in the journal on
   the Pi (readable by root and wheel). They are not in git or CI.
 - Root can still log in over ssh with the key (`prohibit-password`).
-- piaware's health state needs up to 2 hours (upstream start period).
 - `adsb-healthcheck.service` is referenced by the Materia unit but only
   arrives in phase 7 (the failure is ignored).
 
 ## Not started
 
-- Phase 6 and 7.
+- Phase 7 (health check, ntfy alerts, rollback test, README).
 
 ## Notes for the next session
 

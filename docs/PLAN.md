@@ -54,6 +54,17 @@ documentation did not settle it and it must be tested.
 - **arm-image-installer upstream moved** to
   `github.com/fedora-arm/arm-image-installer`; `--addkey` installs the key
   for root only.
+- **Materia manages itself.** Its quadlet and timer are a Materia component
+  (`components/materia`), not Ansible files, so a Renovate update of the
+  Materia image reaches the Pi through git. Ansible only bootstraps the
+  first run.
+- **Images carry no healthcheck.** The sdr-enthusiasts images are published
+  in OCI format, which drops `HEALTHCHECK`; the quadlets set `HealthCmd` to
+  the upstream scripts explicitly.
+- **Different SSD.** The owner used a 128 GB NVMe SSD in an RTL9210 USB
+  enclosure instead of the ~954 GiB disk first seen on the Pi.
+- **Ansible needs to be recent.** Python 3.15 on the Pi requires
+  ansible-core 2.22+; it lives in a repo-local `.venv`.
 - **`actionlint` is not packaged in Fedora**; it runs in CI and locally via
   a container.
 
