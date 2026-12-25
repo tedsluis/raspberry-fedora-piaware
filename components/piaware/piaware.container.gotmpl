@@ -13,6 +13,7 @@ TimeoutStartSec=900
 [Container]
 Image=ghcr.io/sdr-enthusiasts/docker-piaware:latest@sha256:4023d74efe9158f0a9cdaf443a2ecc363345084c669be20e9facf8f5ede9636a
 ContainerName=piaware
+ThisKeyDoesNotExist=true
 HostName=piaware
 Network=adsb.network
 PublishPort={{ .webPort }}:8080
