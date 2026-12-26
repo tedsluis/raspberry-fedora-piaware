@@ -24,6 +24,16 @@
     materia_unit: "{{ lookup('ansible.builtin.file', materia_unit_file) }}"
     materia_bootstrap_image: >-
       {{ (materia_unit.splitlines() | select('match', 'Image=') | first).split('=', 1)[1] }}
+    # Enabled on Fedora Server but not needed on a wired, headless feeder.
+    unneeded_units:
+      - cockpit.socket
+      - avahi-daemon.socket
+      - avahi-daemon.service
+      - ModemManager.service
+      - bluetooth.service
+      - iscsid.socket
+      - iscsiuio.socket
+      - pcscd.socket
     lan_cidr: "{{ ansible_facts.default_ipv4.network }}/{{ ansible_facts.default_ipv4.prefix }}"
     dvb_modules:
       - dvb_core
@@ -50,6 +60,10 @@
     - name: Reload systemd
       ansible.builtin.systemd_service:
         daemon_reload: true
+
+    - name: Re-execute systemd
+      ansible.builtin.systemd_service:
+        daemon_reexec: true
 
   tasks:
     # --- identity and time -------------------------------------------------
@@ -185,11 +199,50 @@
           KbdInteractiveAuthentication no
           PermitEmptyPasswords no
           PermitRootLogin prohibit-password
+          GSSAPIAuthentication no
+          X11Forwarding no
         owner: root
         group: root
         mode: "0600"
         validate: /usr/sbin/sshd -t -f %s
       notify: Reload sshd
+
+    # --- unneeded services and watchdog ------------------------------------
+    - name: Look up which of the unneeded units exist
+      ansible.builtin.command: systemctl list-unit-files --no-legend --plain {{ unneeded_units | join(' ') }}
+      register: unit_files
+      changed_when: false
+      check_mode: false
+      failed_when: unit_files.rc not in [0, 1]
+
+    - name: Stop and disable services this host does not need
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: "{{ unit_files.stdout_lines | map('split') | map('first') | list }}"
+
+    # The Pi's watchdog resets the board when systemd itself hangs. The
+    # BCM2835 watchdog supports at most 15 seconds.
+    - name: Create the systemd manager drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Let systemd feed the hardware watchdog
+      ansible.builtin.copy:
+        dest: /etc/systemd/system.conf.d/10-watchdog.conf
+        content: |
+          # Managed by ansible/host.yml
+          [Manager]
+          RuntimeWatchdogSec=15s
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Re-execute systemd
 
     # --- packages and updates ----------------------------------------------
     - name: Upgrade all packages
@@ -285,7 +338,9 @@
         permanent: true
         immediate: true
 
-    - name: Open the web interfaces for the local network only
+    # These rules do not restrict the ports that Podman publishes: published
+    # ports bypass the zone and are reachable from every routable source.
+    - name: Allow the web interface ports from the local network
       ansible.posix.firewalld:
         rich_rule: >-
           rule family="ipv4" source address="{{ lan_cidr }}"

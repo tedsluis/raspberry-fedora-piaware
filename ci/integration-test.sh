@@ -28,7 +28,6 @@ materia() {
         --env MATERIA_HOSTNAME=ci \
         --env MATERIA_SOURCE__KIND=local \
         --env MATERIA_SOURCE__URL=file:///src \
-        --env MATERIA_LOCAL__SOURCE_PATH=/src \
         --env MATERIA_ATTRIBUTES=file \
         --env MATERIA_FILE__BASE_DIR=ci/attributes \
         --volume "$src":/src:ro \
@@ -151,9 +150,27 @@ systemctl cat adsb-healthcheck.service materia-failed.service materia-ok.service
 systemd-analyze verify adsb-healthcheck.service materia-failed.service materia-ok.service
 [[ "$(systemctl is-enabled adsb-healthcheck.timer)" == enabled ]]
 [[ "$(systemctl show -p TimeoutStartUSec --value adsb-healthcheck.service)" != infinity ]]
+systemd-analyze verify adsb-hostcheck.service
+[[ "$(systemctl is-enabled adsb-hostcheck.timer)" == enabled ]]
 NTFY_URL="" /usr/local/bin/adsb-notify.sh ci-test fail "not sent"
 [[ "$(</var/lib/adsb-healthcheck/ci-test.state)" == fail ]]
 echo "ok: health check units are installed and valid"
+
+# The host check must run all five checks. Its result depends on the test
+# host, so only a disk limit of 0 is asserted to raise a problem.
+step "host check script"
+status=0
+NTFY_URL="" /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1 || status=$?
+cat /tmp/hostcheck.txt
+[[ "$status" -le 1 ]] || { echo "FAILED: unexpected exit status $status" >&2; exit 1; }
+[[ "$(grep -c -E '^(ok|PROBLEM): ' /tmp/hostcheck.txt)" -eq 5 ]] || { echo "FAILED: expected five checks" >&2; exit 1; }
+if NTFY_URL="" DISK_LIMIT_PERCENT=0 /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1; then
+    echo "FAILED: a full disk was not reported" >&2
+    exit 1
+fi
+grep -q '^PROBLEM: root filesystem has free space' /tmp/hostcheck.txt
+[[ "$(</var/lib/adsb-healthcheck/host.state)" == fail ]]
+echo "ok: the host check runs five checks and reports a full disk"
 
 step "upstream health scripts exist"
 podman exec ultrafeeder test -x /healthcheck.sh

@@ -50,7 +50,9 @@ The station coordinates and the FlightAware feeder id are stored encrypted
 with [sops](https://github.com/getsops/sops) and an age key in
 `attributes/raspberry-fedora-piaware.enc.yml`. Materia hands them to the
 containers as Podman secrets, so they are not in the quadlet files or in
-`podman inspect`.
+`podman inspect`. On the Pi itself they are visible in the journal, in the
+process list and, for the coordinates, in the web interfaces on ports 8080
+and 8081.
 
 The age private key exists in two places only: `/etc/materia/key.txt` on the
 Pi and `~/.config/sops/age/keys.txt` on the owner's workstation. Keep a
@@ -70,7 +72,7 @@ Tools on the workstation (Fedora): `arm-image-installer`, `age`,
 
 ```
 /usr/bin/python3 -m venv .venv
-.venv/bin/pip install 'ansible-core>=2.22'
+.venv/bin/pip install -r ansible/requirements.txt
 .venv/bin/ansible-galaxy collection install -p .venv/collections -r ansible/requirements.yml
 mkdir -p .tools   # put the sops binary from the sops releases page in .tools/sops
 ```
@@ -126,6 +128,17 @@ sudo systemctl start materia-update       # roll out now instead of waiting
 journalctl -u materia-update -u adsb-healthcheck
 sudo podman ps                            # container and health state
 ```
+
+Alerts go to ntfy when a check starts failing, once a day while it keeps
+failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and
+can take up to 75 minutes to report a dead feed; `adsb-hostcheck` runs
+hourly and covers disk space, failed units, under-voltage, temperature and
+the end of life of the Fedora release. Nothing alerts when the Pi itself is
+down.
+
+A changed secret reaches a container only when it restarts: after
+`scripts/set-secrets.sh`, run
+`sudo systemctl restart ultrafeeder piaware` on the Pi.
 
 The operating system updates itself every night around 04:00
 (`dnf5-automatic`) and reboots when needed. Renovate opens pull requests

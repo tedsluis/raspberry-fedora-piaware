@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the health of the host periodically
+
+[Timer]
+OnBootSec=15min
+OnCalendar=*:22
+Unit=adsb-hostcheck.service
+
+[Install]
+WantedBy=timers.target

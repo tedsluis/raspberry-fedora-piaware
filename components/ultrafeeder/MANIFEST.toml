@@ -3,7 +3,6 @@ Secrets = ["latitude", "longitude"]
 
 [Defaults]
 timezone = "Europe/Amsterdam"
-altitude = "8m"
 webPort = 8080
 # false in CI: no SDR, Beast data is injected on port 30004 instead
 sdrEnabled = true

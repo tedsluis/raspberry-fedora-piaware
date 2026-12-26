@@ -43,6 +43,13 @@
       "enabled": false
     },
     {
+      "description": "Ansible runs from the workstation and is not covered by CI: review by hand",
+      "matchManagers": ["ansible-galaxy", "pip_requirements"],
+      "groupName": "ansible",
+      "automerge": false,
+      "schedule": ["* 1-2 * * 1"]
+    },
+    {
       "description": "CI-only dependencies in one weekly PR",
       "matchManagers": ["github-actions", "dockerfile", "custom.regex"],
       "groupName": "ci dependencies",

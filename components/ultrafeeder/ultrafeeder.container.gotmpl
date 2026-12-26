@@ -16,11 +16,12 @@ Network=adsb.network
 PublishPort={{ .webPort }}:80
 Environment=TZ={{ .timezone }}
 Environment=LOGLEVEL=error
-Environment=READSB_ALT={{ .altitude }}
 Environment=READSB_RX_LOCATION_ACCURACY=2
 Environment=READSB_STATS_RANGE=true
 Environment=UPDATE_TAR1090=false
 Environment=TAR1090_ENABLE_AC_DB=true
+# Days of flight history to keep; without it the volume grows without limit.
+Environment=MAX_GLOBE_HISTORY=365
 {{ secretEnv "latitude" "READSB_LAT" }}
 {{ secretEnv "longitude" "READSB_LON" }}
 {{- if .sdrEnabled }}
