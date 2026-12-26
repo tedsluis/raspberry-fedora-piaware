@@ -81,6 +81,10 @@ runs unattended.
 - Firewall: accepted that Podman publishes ports 8080 and 8081 outside the
   firewalld zone, so they are reachable from any source that can route to
   the Pi, not only the LAN subnet.
+- Beast outputs (decided 2026-12-26): ports 30005 and 31005 are published
+  for the map of the Home Assistant PiAware app, which shows this receiver
+  next to its own. Like 8080 and 8081 they are reachable from any source
+  that can route to the Pi; they carry the same data as the map on 8080.
 - Journal: accepted that readsb prints the coordinates at start-up into the
   journal on the Pi (readable by root and wheel). They are not in git or CI.
 - Monitoring from outside (audit finding MON-001, decided 2026-12-26):

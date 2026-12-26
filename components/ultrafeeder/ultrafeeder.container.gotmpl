@@ -14,6 +14,11 @@ ContainerName=ultrafeeder
 HostName=ultrafeeder
 Network=adsb.network
 PublishPort={{ .webPort }}:80
+# Read-only Beast outputs for another machine on the network that shows this
+# receiver on its own map: the aircraft, and the MLAT results (from mlathub).
+# Nothing can be sent in through them; the Beast inputs stay unpublished.
+PublishPort={{ .beastPort }}:30005
+PublishPort={{ .mlatResultsPort }}:31005
 Environment=TZ={{ .timezone }}
 Environment=LOGLEVEL=error
 Environment=READSB_RX_LOCATION_ACCURACY=2

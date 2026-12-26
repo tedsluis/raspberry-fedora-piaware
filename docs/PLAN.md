@@ -154,6 +154,9 @@ Check: the playbook runs twice with no changes on the second run.
   `MLAT_RESULTS_BEASTHOST=ultrafeeder`, `MLAT_RESULTS_BEASTPORT=31004`,
   `FEEDER_ID` from encrypted attributes, tmpfs `/run:exec,size=64M` and
   `/var/log`. UAT stays off (USA only).
+- ultrafeeder also publishes its Beast output (30005) and the Beast output
+  of mlathub (31005) on the host, read-only, for a map on another machine
+  (added 2026-12-26). The Beast inputs stay on the container network.
 - Materia `v0.8.3` as root containerized quadlet plus timer against `main`;
   decryption key only under `/etc/materia/`.
 - `materia plan` shown to the owner, then `materia update`.

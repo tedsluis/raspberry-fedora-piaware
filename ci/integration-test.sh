@@ -131,6 +131,41 @@ after="$(messages)"
 echo "readsb messages: $before -> $after"
 ((after > before)) || { echo "FAILED: the message counter did not increase" >&2; exit 1; }
 
+# The Beast outputs are published on the host for a map on another machine.
+# The test network is internal, and Podman publishes nothing on an internal
+# network, so the outputs are read on the container address and the publishing
+# itself is checked in the unit that the generator wrote.
+step "Beast outputs for another machine"
+reader_out="$(mktemp)"
+python3 "$src/ci/beast-read.py" "$ultrafeeder_ip" 30005 15 >"$reader_out" &
+reader=$!
+sleep 2
+python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 8
+wait "$reader"
+read -r frames mlat_frames <"$reader_out"
+echo "port 30005: $frames frames, $mlat_frames with the MLAT timestamp"
+((frames > 0)) || { echo "FAILED: no Beast data on port 30005" >&2; exit 1; }
+((mlat_frames == 0)) || { echo "FAILED: MLAT results are forwarded on port 30005" >&2; exit 1; }
+
+python3 "$src/ci/beast-read.py" "$ultrafeeder_ip" 31005 15 >"$reader_out" &
+reader=$!
+sleep 2
+python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 31004 8 mlat
+wait "$reader"
+read -r frames mlat_frames <"$reader_out"
+echo "port 31005: $frames frames, $mlat_frames with the MLAT timestamp"
+((mlat_frames > 0)) || { echo "FAILED: no MLAT results on port 31005" >&2; exit 1; }
+
+# Exactly the web port and the two outputs are published, no Beast input.
+published="$(sed -n '/^---ultrafeeder.service---$/,/^---.*\.service---$/p' /tmp/quadlet-dryrun.txt \
+    | grep -o -- '--publish [0-9:]*' | sort | tr '\n' ' ')"
+echo "ultrafeeder publishes: $published"
+[[ "$published" == "--publish 30005:30005 --publish 31005:31005 --publish 8080:80 " ]] || {
+    echo "FAILED: unexpected published ports" >&2
+    exit 1
+}
+echo "ok: the Beast outputs work and are published, the inputs are not"
+
 step "web interfaces"
 wait_for "tar1090 answers" 120 curl -fsS -o /dev/null "http://$ultrafeeder_ip:80/"
 curl -fsS "http://$ultrafeeder_ip:80/data/aircraft.json" | jq -e '.aircraft | length > 0' >/dev/null
