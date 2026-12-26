@@ -9,4 +9,6 @@ healthcheckEnabled = true
 
 [[Services]]
 Service = "piaware.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 900
 RestartedBy = ["piaware.container"]

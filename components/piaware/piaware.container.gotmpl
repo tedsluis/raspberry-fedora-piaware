@@ -2,12 +2,12 @@
 Description=PiAware feeder for FlightAware
 After=ultrafeeder.service
 Wants=ultrafeeder.service
-StartLimitIntervalSec=300
-StartLimitBurst=5
+# Keep retrying: no start limit, so systemd never gives up for good.
+StartLimitIntervalSec=0
 
 [Service]
 Restart=on-failure
-RestartSec=10s
+RestartSec=30s
 TimeoutStartSec=900
 
 [Container]
@@ -28,7 +28,7 @@ Environment=MLAT_RESULTS_BEASTPORT=31004
 Tmpfs=/run:exec,size=64M
 Tmpfs=/var/log:size=32M
 {{- if .healthcheckEnabled }}
-# The published image is OCI format and carries no healthcheck of its own.
+# Podman ignores the healthcheck defined in the image (OCI format).
 HealthCmd=/scripts/healthcheck.sh
 HealthInterval=5m
 HealthTimeout=30s

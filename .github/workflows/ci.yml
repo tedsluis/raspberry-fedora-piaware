@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: every commit there gets a finished run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -37,6 +38,9 @@ jobs:
 
       - name: TOML
         run: python3 ci/check-toml.py
+
+      - name: Attribute names
+        run: python3 ci/check-attributes.py
 
       - name: Renovate config
         run: >-

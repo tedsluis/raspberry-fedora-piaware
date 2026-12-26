@@ -28,5 +28,9 @@ for _ in $(seq 1 60); do
     [[ "$state" == running || "$state" == degraded ]] && break
     sleep 2
 done
+[[ "$state" == running || "$state" == degraded ]] || {
+    echo "FAILED: systemd in the test host did not come up (state: ${state:-none})" >&2
+    exit 1
+}
 sudo podman exec "$name" systemd-run --wait --pipe --collect --quiet \
     --unit integration-test /src/ci/integration-test.sh

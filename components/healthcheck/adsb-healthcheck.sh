@@ -4,7 +4,8 @@
 # Checks: both services are active, ultrafeeder is healthy, the readsb message
 # counter increases, and piaware is connected to FlightAware and sending.
 # Each check is retried for a while, because the check also runs right after
-# a rollout while containers are still starting.
+# a rollout while containers are still starting. Every podman call has its own
+# timeout, so a stuck podman fails the check instead of hanging the service.
 set -uo pipefail
 
 retry_seconds="${RETRY_SECONDS:-600}"
@@ -19,10 +20,10 @@ retry() {
 }
 
 ultrafeeder_healthy() {
-    [[ "$(podman inspect --format '{{.State.Health.Status}}' ultrafeeder)" == healthy ]]
+    [[ "$(timeout 60 podman inspect --format '{{.State.Health.Status}}' ultrafeeder)" == healthy ]]
 }
 
-messages() { podman exec ultrafeeder jq -r .messages /run/readsb/aircraft.json; }
+messages() { timeout 60 podman exec ultrafeeder jq -r .messages /run/readsb/aircraft.json; }
 
 messages_increase() {
     local before after
@@ -34,7 +35,7 @@ messages_increase() {
 
 # The upstream piaware check: connected to FlightAware, messages sent
 # recently, web interface listening.
-piaware_feeding() { podman exec piaware /scripts/healthcheck.sh; }
+piaware_feeding() { timeout 120 podman exec piaware /scripts/healthcheck.sh; }
 
 check() {
     local description="$1"
