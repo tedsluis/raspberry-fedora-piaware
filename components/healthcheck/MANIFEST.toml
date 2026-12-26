@@ -4,3 +4,8 @@
 [[Services]]
 Service = "adsb-healthcheck.timer"
 Type = "unit"
+
+# Hourly: disk space, failed units, under-voltage, temperature, end of life.
+[[Services]]
+Service = "adsb-hostcheck.timer"
+Type = "unit"

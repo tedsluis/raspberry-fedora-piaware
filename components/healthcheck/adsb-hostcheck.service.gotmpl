@@ -1,0 +1,8 @@
+[Unit]
+Description=Check the health of the host
+
+[Service]
+Type=oneshot
+TimeoutStartSec=5min
+EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
+ExecStart=/usr/local/bin/adsb-hostcheck.sh

@@ -137,7 +137,9 @@ workstation), run over ssh:
   `dvb_usb_v2`, `dvb_usb_rtl2832u`). SELinux-clean USB access for the
   container: to be determined on the host (candidates: the
   `container_use_devices` boolean, or a udev rule with `AddDevice=`).
-- firewalld: web UI ports open for the local subnet only.
+- firewalld: rich rules for the web UI ports and the local subnet. They have
+  no effect on ports published by Podman, which are reachable from every
+  source that can route to the Pi (accepted by the owner, see STATUS).
 - `dnf5-automatic` with a proposed reboot window.
 
 Check: the playbook runs twice with no changes on the second run.

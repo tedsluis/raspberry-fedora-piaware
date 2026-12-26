@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-25 (evening)
+Last updated: 2026-12-26
 
 ## Current phase
 
@@ -51,16 +51,26 @@ runs unattended.
 - Phase 7: `adsb-healthcheck` runs after every Materia run and every 15
   minutes; ntfy alerts on state changes for the health check and for failed
   Materia runs (test alert delivered on 2026-12-25).
+- 2026-12-26: independent audit; the report is kept outside git. Follow-up
+  in PR #11: start timeouts on the Materia and health check services,
+  Materia waits as long as systemd for a restart, an unhealthy ultrafeeder
+  is restarted, one Renovate pull request per ADS-B image on two nights a
+  week, rollback procedure with a digest block in the README, and a wider
+  integration test.
+- Second follow-up: hourly host check (disk space, failed units,
+  under-voltage, temperature, Fedora end of life), a daily reminder while a
+  check keeps failing, a limit on the flight history, pinned Ansible
+  versions.
 
 ## Next steps
 
-1. Check after the night of 2026-12-26 that Renovate re-proposed the piaware
-   digest update (reverted by the rollback test), and that it merged and
-   rolled out on its own. Until then piaware runs one build behind.
-2. Optional hardening, to be decided by the owner: disable root ssh login,
-   add a Renovate waiting period (`minimumReleaseAge`) or exclude Materia
-   updates from automerge, require approval for CI runs on fork pull
-   requests.
+1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
+   on 2027-12-08: `dnf system-upgrade` on the Pi, then raise the Fedora
+   version in `ci/Containerfile`. The host check warns 60 days ahead.
+2. Watch MLAT for a week. On 2026-12-26 the MLAT client reported "not
+   synchronized" or "clock unstable" in most status lines of the first
+   night; the health check does not look at MLAT.
+3. Optional hardening, to be decided by the owner: disable root ssh login.
 
 ## Waiting for the owner
 
@@ -78,8 +88,17 @@ runs unattended.
 
 - Updates from Renovate are merged without review once CI is green; a bad
   upstream image that passes the tests reaches the Pi automatically.
-- Pull requests from forks are never merged automatically, but CI runs on
-  them (no secrets, read-only token).
+- Pull requests from forks are never merged automatically, and CI runs on
+  them only after approval (setting: all external contributors).
+- After a revert Renovate proposes the same update again, without automerge
+  (seen with PR #10, which was merged by hand). See "Rolling back" in the
+  README for how to block a digest.
+- A plain `minimumReleaseAge` in Renovate is not an option: registries give
+  no timestamp for digests, so such updates would be held back for ever.
+- TRIM does not work through the USB enclosure (`discard_max_bytes` is 0),
+  so the weekly `fstrim` does nothing. Left as it is: the SSD is 7 % full.
+- Package updates of Podman and of the Pi firmware do not restart anything
+  by themselves; they take effect at the next reboot.
 - Root can still log in over ssh with the key (`prohibit-password`).
 - The feeder id and the ntfy topic URL were pasted into the assistant
   session by the owner; they are in that local transcript, not in git.
@@ -91,12 +110,13 @@ runs unattended.
 ## Notes for the next session
 
 - Work through pull requests: `main` is protected. The `GITHUB_TOKEN` in the
-  owner's environment can create and merge pull requests but cannot read or
-  change repository settings.
+  owner's environment can create and merge pull requests and can read
+  repository settings such as branch protection.
 - Push branches with
   `GIT_SSH_COMMAND="ssh -i ~/.ssh/id_rsa -o IdentitiesOnly=yes"`.
 - Host facts such as the MAC, IP address and disk serial are in
   `local/host-facts.md` (gitignored).
-- Repo-local tools: `.venv` (ansible-core 2.22+, collections) and
+- Repo-local tools: `.venv` (ansible-core and collections, versions pinned
+  in `ansible/requirements.*`) and
   `.tools/sops`; see the README for how to recreate them.
 - Run the integration test locally with `ci/run-integration.sh`.
