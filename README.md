@@ -58,12 +58,22 @@ flowchart LR
   D1090 --> WEB2["lighttpd: SkyAware<br/>container :8080"]
   LAN["Any device that can reach the Pi"] -->|"host :8080"| WEB1
   LAN -->|"host :8081"| WEB2
+  RSB -->|"Beast out, host :30005"| MAP["A map on another machine<br/>(optional)"]
+  HUB -->|"MLAT results, host :31005"| MAP
 ```
 
-Only ports 22 (ssh), 8080 and 8081 are reachable on the Pi. The Beast ports
-exist on the container network only. MLAT results are shown on the map and
-are not sent back to FlightAware. All connections to the outside are
-outgoing; no port forwarding on the router is needed.
+Ports 22 (ssh), 8080, 8081, 30005 and 31005 are reachable on the Pi. The
+last two are read-only Beast outputs, so that another machine on the
+network can show this receiver on its own map: 30005 has the aircraft,
+31005 the MLAT results. The Beast inputs exist on the container network
+only, so nothing can be fed into the stack from outside. MLAT results are
+shown on the map and are not sent back to FlightAware; do not pass them on
+to other sites either (FlightAware's MLAT results licence). All connections
+to the outside are outgoing; no port forwarding on the router is needed.
+
+A machine that reads these ports must use them for display only. Feeding
+FlightAware or another network from data that mixes this receiver with
+another one breaks MLAT; every receiver feeds by itself.
 
 ### Monitoring and recovery
 
@@ -261,6 +271,7 @@ requests now and then.
 | Live map with history and range (tar1090) | `http://<address>:8080/` |
 | Performance graphs (graphs1090) | `http://<address>:8080/graphs1090/` |
 | FlightAware's view of the receiver (SkyAware) | `http://<address>:8081/` |
+| Beast output for a map on another machine | `<address>:30005` (aircraft), `<address>:31005` (MLAT results) |
 | Feeder statistics, MLAT state, site settings | your "My ADS-B" page at FlightAware |
 | Pending and held-back updates | the Dependency Dashboard issue in this repository |
 

@@ -4,6 +4,9 @@ Secrets = ["latitude", "longitude"]
 [Defaults]
 timezone = "Europe/Amsterdam"
 webPort = 8080
+# Beast output of readsb and of mlathub, for a map on another machine
+beastPort = 30005
+mlatResultsPort = 31005
 # false in CI: no SDR, Beast data is injected on port 30004 instead
 sdrEnabled = true
 healthStartPeriod = "10m"
