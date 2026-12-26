@@ -13,12 +13,83 @@ and deviations from upstream documentation: [docs/PLAN.md](docs/PLAN.md).
 
 ## How it works
 
+### Deployment chain and trust boundaries
+
+Whatever is on `main` runs as root on the Pi within 15 minutes. The GitHub
+account, the branch protection of `main` and the CI test are therefore the
+security boundary of the Pi.
+
+```mermaid
+flowchart LR
+  subgraph upstream["Upstream (not controlled)"]
+    IMG["ghcr.io images<br/>ultrafeeder, piaware, materia"]
+  end
+  subgraph github["GitHub (write access to main = root on the Pi)"]
+    REN["Renovate app<br/>01:00-03:00"] -->|PR with new digest| PR["Pull request"]
+    PR --> CI["CI: Lint + Integration arm64<br/>no SDR, no FlightAware, fake secrets"]
+    CI -->|green: automerge| MAIN["main"]
+    OWNER["Owner<br/>pull requests, admin can bypass"] --> MAIN
+  end
+  subgraph pi["Raspberry Pi (home LAN)"]
+    MAT["materia-update.timer<br/>every 15 min, root, Podman socket"] --> Q["quadlets, units, scripts"]
+    Q --> SVC["ultrafeeder, piaware"]
+    MAT --> HC["adsb-healthcheck"]
+    KEY["age key /etc/materia/key.txt"] --> MAT
+  end
+  IMG -. digest lookup .-> REN
+  MAIN -->|https pull, no signature check| MAT
+  IMG -->|pull at service restart| SVC
 ```
-Renovate PR -> GitHub Actions (lint + arm64 integration) -> automerge to main
-                                                                 |
-Pi: materia-update.timer (every 15 min) -> materia update <------+
-        -> quadlets restarted -> adsb-healthcheck.service
+
+### ADS-B data flows
+
+```mermaid
+flowchart LR
+  SDR["RTL2832U stick"] -->|USB| RSB["readsb<br/>(ultrafeeder)"]
+  RSB -->|files in /run| WEB1["nginx: tar1090, graphs1090<br/>container :80"]
+  RSB -->|"Beast TCP :30005 (adsb network)"| BS["beast-splitter<br/>(piaware)"]
+  BS --> D1090["dump1090-fa (net only)"]
+  D1090 --> FAUP["faup1090"] --> PIA["piaware"]
+  D1090 --> MLC["fa-mlat-client"]
+  PIA -->|"TLS, TCP 1200"| FA["FlightAware"]
+  MLC -->|UDP, port per session| FA
+  FA -->|MLAT results over TCP 1200| MLC
+  MLC -->|"Beast TCP :31004"| HUB["mlathub (ultrafeeder)"] -->|"localhost :30004"| RSB
+  D1090 --> WEB2["lighttpd: SkyAware<br/>container :8080"]
+  LAN["Any device that can reach the Pi"] -->|"host :8080"| WEB1
+  LAN -->|"host :8081"| WEB2
 ```
+
+Only ports 22 (ssh), 8080 and 8081 are reachable on the Pi. The Beast ports
+exist on the container network only. MLAT results are shown on the map and
+are not sent back to FlightAware. All connections to the outside are
+outgoing; no port forwarding on the router is needed.
+
+### Monitoring and recovery
+
+```mermaid
+flowchart TB
+  T1["materia-update.timer<br/>every 15 min"] --> M["materia update"]
+  M -->|exit 0| OK["materia-ok + adsb-healthcheck"]
+  M -->|"exit 1 or timeout (45 min)"| F["materia-failed"]
+  T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks, each retried 10 min"]
+  OK --> H
+  T3["adsb-hostcheck.timer<br/>hourly"] --> HO["adsb-hostcheck.sh<br/>disk, failed units, voltage,<br/>temperature, Fedora end of life"]
+  H --> N["adsb-notify.sh<br/>on state change, daily reminder"]
+  HO --> N
+  F --> N
+  N -->|https| NTFY["ntfy topic"] --> PHONE["Owner's phone"]
+  PODH["Podman HealthCmd"] -->|"ultrafeeder unhealthy: kill"| SYSD["systemd Restart=on-failure<br/>every 30 s, never gives up"]
+  SYSD --> CT["containers"]
+  WD["Hardware watchdog"] -->|"systemd hangs 15 s: reset"| PIHOST["Pi"]
+  FAW["FlightAware<br/>no data for 12 hours"] -->|e-mail| PHONE
+  X["Pi down or offline"] -. no alert from the Pi itself .-> PHONE
+```
+
+Every alert except FlightAware's own comes from the Pi. When the Pi is down
+or offline, the only signal is FlightAware's notification.
+
+### Parts
 
 | Part | What | Where |
 |------|------|-------|
@@ -65,6 +136,33 @@ PI_HOST=<address> scripts/set-secrets.sh
 and commit the resulting file. CI never sees these secrets; it uses
 `ci/attributes/vault.toml` with fake values.
 
+## What you need
+
+- Raspberry Pi 4B, a power supply that can feed it and the SSD, a wired
+  network connection with DHCP.
+- An SSD in a USB 3 enclosure that supports UAS, and a micro SD card that is
+  used once to update the bootloader.
+- An RTL2832U SDR stick with a 1090 MHz antenna.
+- A workstation with Fedora, an ssh key pair in `~/.ssh/id_rsa`, and this
+  repository.
+- A FlightAware account, to claim the feeder.
+- A long, random ntfy topic, subscribed to in the ntfy app on your phone.
+  The topic name is the only protection of the topic.
+- A GitHub repository with the settings below.
+
+### GitHub settings
+
+These exist only on GitHub and are not restored by anything in this
+repository:
+
+| Setting | Value |
+|---------|-------|
+| Renovate | The Renovate GitHub App installed with access to this repository |
+| Settings, General | "Allow auto-merge" and "Automatically delete head branches" on |
+| Settings, Branches, rule for `main` | Require a pull request; require the status checks `Lint` and `Integration (arm64)`; no force pushes, no deletion |
+| Settings, Actions, General | Workflow permissions read-only; approval for fork pull requests from all external contributors |
+| Settings, Code security | Secret scanning and push protection on |
+
 ## Rebuilding from scratch
 
 Tools on the workstation (Fedora): `arm-image-installer`, `age`,
@@ -110,24 +208,93 @@ mkdir -p .tools   # put the sops binary from the sops releases page in .tools/so
 
    The playbook is idempotent. It also copies the age key to the Pi and runs
    Materia once; from then on Materia's timer takes over and deploys
-   everything on `main`.
+   everything on `main`. Every run installs pending package updates and
+   reboots the Pi when they require it.
 
 4. **Secrets.** If the age key was lost, create a new one with
    `age-keygen -o ~/.config/sops/age/keys.txt`, put its public key in
    `.sops.yaml`, run `scripts/set-secrets.sh` and rerun the playbook. A new
    feeder id must be claimed at FlightAware; an existing id can be entered
-   instead.
+   instead. The id of an existing feeder is shown on its statistics page at
+   FlightAware.
+
+   On a new installation run `scripts/set-secrets.sh` before the playbook.
+   It asks for the latitude and longitude, the feeder id (or requests a new
+   one through the Pi) and the ntfy topic URL, and writes the encrypted
+   file. Commit that file through a pull request.
+
+5. **Check.** About 20 minutes after the playbook has finished:
+
+   ```
+   ssh tedsluis@<address>
+   systemctl is-system-running               # running
+   sudo podman ps                            # ultrafeeder and piaware, healthy
+   systemctl list-timers 'materia*' 'adsb*'  # three timers with a next run
+   sudo podman exec piaware piaware-status   # connected to FlightAware
+   ```
+
+   Open `http://<address>:8080/` for the map. piaware needs up to two hours
+   before its health state leaves "starting". On the FlightAware statistics
+   page, set the exact location and height of the antenna (MLAT depends on
+   them) and check that the site reports data.
+
+### What is not in git
+
+Keep these somewhere safe; a rebuild needs them:
+
+- The age private key (`~/.config/sops/age/keys.txt`). Without it the
+  encrypted attributes must be entered again.
+- The ssh key pair that the playbook installs for the admin user.
+- The GitHub settings in the table above.
+- The address and hardware details of the Pi (`local/`, ignored by git).
+- The map history and graphs live in two Podman volumes on the Pi and are
+  not backed up; after a rebuild they start empty. The statistics at
+  FlightAware are kept as long as the same feeder id is used.
 
 ## Daily operation
+
+Normally there is nothing to do. Look at the map and at the open pull
+requests now and then.
+
+| What | Where |
+|------|-------|
+| Live map with history and range (tar1090) | `http://<address>:8080/` |
+| Performance graphs (graphs1090) | `http://<address>:8080/graphs1090/` |
+| FlightAware's view of the receiver (SkyAware) | `http://<address>:8081/` |
+| Feeder statistics, MLAT state, site settings | your "My ADS-B" page at FlightAware |
+| Pending and held-back updates | the Dependency Dashboard issue in this repository |
+
+What happens by itself:
+
+| When | What |
+|------|------|
+| Every 15 minutes | Materia rolls out `main`; a changed quadlet restarts its container |
+| After every rollout and every 15 minutes | `adsb-healthcheck` |
+| Hourly | `adsb-hostcheck` |
+| Nightly, 01:00-03:00 | Renovate opens pull requests: Materia any night, the ADS-B images on Tuesday and Friday, CI and Ansible dependencies on Monday |
+| Nightly, around 04:00 | Fedora package updates, with a reboot when needed |
+
+Renovate merges its own pull requests when CI is green, except updates of
+Ansible (no test in CI) and an update that was reverted before; those wait
+for a manual merge.
 
 On the Pi:
 
 ```
 sudo materia plan                         # what would change
 sudo systemctl start materia-update       # roll out now instead of waiting
-journalctl -u materia-update -u adsb-healthcheck
+journalctl -u materia-update -u adsb-healthcheck -u adsb-hostcheck
 sudo podman ps                            # container and health state
+sudo podman exec piaware piaware-status   # FlightAware connection and MLAT
+cat /var/lib/adsb-healthcheck/*.state     # last reported state per check
 ```
+
+The container logs (`journalctl -u ultrafeeder -u piaware`) contain the
+coordinates and the feeder id; do not paste them anywhere unfiltered.
+
+Changes to the host itself (`ansible/host.yml`) are not rolled out by
+Materia. After merging such a change, run the playbook from the workstation
+as in step 3.
 
 Alerts go to ntfy when a check starts failing, once a day while it keeps
 failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and
@@ -143,6 +310,25 @@ A changed secret reaches a container only when it restarts: after
 The operating system updates itself every night around 04:00
 (`dnf5-automatic`) and reboots when needed. Renovate opens pull requests
 between 01:00 and 03:00, so that a rollout is finished before that.
+
+### When an alert arrives
+
+| Alert | First look | Usual fix |
+|-------|-----------|-----------|
+| ADS-B health check failed | `sudo podman ps`, `journalctl -u adsb-healthcheck -n 30` | Wait for the recovery message after a rollout or an internet outage; otherwise `sudo systemctl restart ultrafeeder piaware` |
+| "readsb message counter" in that alert | Is the SDR stick still there: `lsusb` | Replug the stick; readsb retries by itself |
+| Materia rollout failed | `journalctl -u materia-update -n 50` | Often GitHub or the registry was unreachable and the next run succeeds; after a bad change see "Rolling back" |
+| Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |
+| FlightAware: no data | Is the Pi reachable over ssh | Power, network, or the SSD |
+
+### Upgrading Fedora
+
+Fedora 45 is supported until 2027-12-08; the host check warns 60 days
+before. The CI test host is pinned to the release the Pi runs, so upgrade
+both together: follow Fedora's
+[offline upgrade instructions](https://docs.fedoraproject.org/en-US/quick-docs/upgrading-fedora-offline/)
+on the Pi (`dnf system-upgrade`), then raise the Fedora version in
+`ci/Containerfile` and in this README through a pull request.
 
 ## Rolling back
 
