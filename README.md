@@ -128,7 +128,8 @@ sudo podman ps                            # container and health state
 ```
 
 The operating system updates itself every night around 04:00
-(`dnf5-automatic`) and reboots when needed.
+(`dnf5-automatic`) and reboots when needed. Renovate opens pull requests
+between 01:00 and 03:00, so that a rollout is finished before that.
 
 ## Rolling back
 
@@ -142,6 +143,33 @@ Open a pull request with the revert; once CI is green it merges and the Pi
 returns to the previous version within 15 minutes. In an emergency the owner
 can push the revert directly to `main` and run
 `sudo systemctl start materia-update` on the Pi.
+
+A reverted image update comes back: Renovate sees the old digest and opens
+the same pull request again on its next scheduled night. It leaves automerge
+off for that pull request ("a matching PR was automerged previously"), so it
+stays open until someone merges it. To keep a bad build out, add a rule to
+`packageRules` in `renovate.json` in the same pull request as the revert:
+
+```
+{
+  "description": "Bad build, see <link>. Remove when upstream has a newer one",
+  "matchPackageNames": ["ghcr.io/sdr-enthusiasts/docker-piaware"],
+  "matchJsonata": ["newDigest = \"sha256:<the bad digest>\""],
+  "enabled": false
+}
+```
+
+Renovate then skips that one digest and proposes the next build as usual.
+
+If Materia itself is broken, for example after an update of the Materia
+image, it cannot apply the revert. Merge the revert, then run the previous
+image once by hand on the Pi; it rewrites its own quadlet from `main`:
+
+```
+sudo MATERIA_IMAGE=ghcr.io/stryan/materia:<version>@sha256:<digest> materia update
+```
+
+The previous image reference is in the reverted commit.
 
 ## Testing
 

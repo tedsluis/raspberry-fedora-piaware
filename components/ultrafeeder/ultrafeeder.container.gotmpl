@@ -1,11 +1,11 @@
 [Unit]
 Description=ADS-B ultrafeeder (readsb and tar1090)
-StartLimitIntervalSec=300
-StartLimitBurst=5
+# Keep retrying: no start limit, so systemd never gives up for good.
+StartLimitIntervalSec=0
 
 [Service]
 Restart=on-failure
-RestartSec=10s
+RestartSec=30s
 TimeoutStartSec=900
 
 [Container]
@@ -34,12 +34,15 @@ Tmpfs=/var/log:size=32M
 Volume=ultrafeeder-globe-history.volume:/var/globe_history
 Volume=ultrafeeder-graphs1090.volume:/var/lib/collectd
 Volume=/proc/diskstats:/proc/diskstats:ro
-# The published image is OCI format and carries no healthcheck of its own.
+# Podman ignores the healthcheck defined in the image (OCI format).
 HealthCmd=/healthcheck.sh
 HealthInterval=2m
 HealthTimeout=30s
 HealthRetries=3
 HealthStartPeriod={{ .healthStartPeriod }}
+# An unhealthy container is killed; Restart=on-failure then starts a new one.
+# Not set for piaware: its check also fails when FlightAware is unreachable.
+HealthOnFailure=kill
 
 [Install]
 WantedBy=multi-user.target

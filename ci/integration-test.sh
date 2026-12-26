@@ -54,13 +54,16 @@ dump_state() {
     podman logs --tail 60 ultrafeeder 2>&1 || true
     podman logs --tail 60 piaware 2>&1 || true
 }
-trap dump_state ERR
+# On EXIT, not ERR: an ERR trap does not fire inside functions or on the
+# explicit exit 1 paths.
+trap 'status=$?; ((status == 0)) || dump_state' EXIT
 
 step "test host"
 mkdir -p /etc/materia /var/lib/materia /etc/containers/systemd
 systemctl enable --now podman.socket
 podman --version
-uname -m
+systemctl --version | head -n 1
+uname -mr
 
 step "materia plan"
 materia plan
@@ -76,6 +79,20 @@ step "quadlet generator dry run"
 grep -q -- '---ultrafeeder.service---' /tmp/quadlet-dryrun.txt
 grep -q -- '---piaware.service---' /tmp/quadlet-dryrun.txt
 echo "ok: generator accepts all quadlets"
+
+# The materia component is not deployed on the ci host, because it would
+# start rolling out the real repository. Its quadlet is checked on its own.
+step "materia quadlet"
+mkdir -p /tmp/materia-quadlet
+cp "$src/components/materia/materia-update.container" /tmp/materia-quadlet/
+QUADLET_UNIT_DIRS=/tmp/materia-quadlet \
+    /usr/lib/systemd/system-generators/podman-system-generator --dryrun >/tmp/materia-dryrun.txt 2>&1 || {
+    cat /tmp/materia-dryrun.txt
+    exit 1
+}
+grep -q -- '---materia-update.service---' /tmp/materia-dryrun.txt
+grep -q '^TimeoutStartSec=' /tmp/materia-dryrun.txt
+echo "ok: generator accepts the materia quadlet"
 
 step "images are for this architecture"
 case "$(uname -m)" in
@@ -96,6 +113,10 @@ wait_for "piaware.service is active" 300 systemctl is-active piaware.service
 wait_for "readsb writes aircraft.json" 300 podman exec ultrafeeder test -s /run/readsb/aircraft.json
 
 step "isolation from the internet"
+# Positive control first: the same probe must work towards ultrafeeder,
+# otherwise a broken probe would pass as "isolated".
+podman exec piaware timeout 10 bash -c 'exec 3<>/dev/tcp/ultrafeeder/30005'
+echo "ok: the probe reaches ultrafeeder from the piaware container"
 if podman exec piaware timeout 10 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; then
     echo "FAILED: the piaware container can reach the internet" >&2
     exit 1
@@ -129,8 +150,34 @@ step "health check units"
 systemctl cat adsb-healthcheck.service materia-failed.service materia-ok.service >/dev/null
 systemd-analyze verify adsb-healthcheck.service materia-failed.service materia-ok.service
 [[ "$(systemctl is-enabled adsb-healthcheck.timer)" == enabled ]]
+[[ "$(systemctl show -p TimeoutStartUSec --value adsb-healthcheck.service)" != infinity ]]
 NTFY_URL="" /usr/local/bin/adsb-notify.sh ci-test fail "not sent"
+[[ "$(</var/lib/adsb-healthcheck/ci-test.state)" == fail ]]
 echo "ok: health check units are installed and valid"
+
+step "upstream health scripts exist"
+podman exec ultrafeeder test -x /healthcheck.sh
+podman exec piaware test -x /scripts/healthcheck.sh
+echo "ok: the scripts used by HealthCmd and the health check exist"
+
+# Run the real health check once without retries. Beast frames keep the
+# message counter moving. There is no FlightAware here, so exactly the piaware
+# feed check must fail and the other four must pass.
+step "health check script"
+(for _ in $(seq 1 12); do
+    python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 20 >/dev/null 2>&1 || true
+    sleep 5
+done) &
+injector=$!
+status=0
+NTFY_URL="" RETRY_SECONDS=0 /usr/local/bin/adsb-healthcheck.sh >/tmp/healthcheck.txt 2>&1 || status=$?
+kill "$injector" 2>/dev/null || true
+cat /tmp/healthcheck.txt
+[[ "$status" -eq 1 ]] || { echo "FAILED: expected exit status 1, got $status" >&2; exit 1; }
+[[ "$(grep -c '^ok: ' /tmp/healthcheck.txt)" -eq 4 ]] || { echo "FAILED: expected four passing checks" >&2; exit 1; }
+grep -q '^FAILED: piaware is connected to FlightAware and feeding$' /tmp/healthcheck.txt
+[[ "$(</var/lib/adsb-healthcheck/health.state)" == fail ]]
+echo "ok: the health check passes four checks and reports the missing feed"
 
 step "result"
 podman ps

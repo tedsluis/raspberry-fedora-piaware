@@ -13,4 +13,6 @@ networkInternal = false
 
 [[Services]]
 Service = "ultrafeeder.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 900
 RestartedBy = ["ultrafeeder.container", "adsb.network"]

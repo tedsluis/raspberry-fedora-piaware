@@ -4,5 +4,7 @@ After=ultrafeeder.service piaware.service
 
 [Service]
 Type=oneshot
+# Backstop: five checks of at most ten minutes each.
+TimeoutStartSec=75min
 EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
 ExecStart=/usr/local/bin/adsb-healthcheck.sh

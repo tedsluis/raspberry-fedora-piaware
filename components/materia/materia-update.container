@@ -7,6 +7,9 @@ OnFailure=materia-failed.service
 
 [Service]
 Type=oneshot
+# A oneshot has no start timeout by default, and a hung run would block every
+# later run without an alert. Materia waits up to 15 minutes per service.
+TimeoutStartSec=45min
 ExecStartPost=-/usr/bin/systemctl start --no-block materia-ok.service adsb-healthcheck.service
 
 [Container]

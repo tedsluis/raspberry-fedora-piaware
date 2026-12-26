@@ -6,7 +6,7 @@
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Amsterdam",
-  "schedule": ["* 1-5 * * *"],
+  "schedule": ["* 1-2 * * *"],
   "prHourlyLimit": 4,
   "automerge": true,
   "platformAutomerge": true,
@@ -26,10 +26,10 @@
   ],
   "packageRules": [
     {
-      "description": "ADS-B stack images follow latest; one PR for both",
+      "description": "ADS-B stack images follow latest. Two nights a week, so that a bad upstream build is usually replaced before the Pi sees it. One PR per image: Renovate then does not automerge an update again after it was reverted",
       "matchManagers": ["quadlet"],
       "matchPackageNames": ["ghcr.io/sdr-enthusiasts/**"],
-      "groupName": "adsb stack images"
+      "schedule": ["* 1-2 * * 2,5"]
     },
     {
       "description": "The CI test host must stay on the Fedora release the Pi runs",
@@ -46,7 +46,7 @@
       "description": "CI-only dependencies in one weekly PR",
       "matchManagers": ["github-actions", "dockerfile", "custom.regex"],
       "groupName": "ci dependencies",
-      "schedule": ["* 1-5 * * 1"]
+      "schedule": ["* 1-2 * * 1"]
     }
   ]
 }
