@@ -83,6 +83,15 @@ runs unattended.
   the Pi, not only the LAN subnet.
 - Journal: accepted that readsb prints the coordinates at start-up into the
   journal on the Pi (readable by root and wheel). They are not in git or CI.
+- Monitoring from outside (audit finding MON-001, decided 2026-12-26):
+  accepted that every ntfy alert comes from the Pi itself, so a Pi that is
+  down or offline sends nothing. FlightAware notifies the owner when no data
+  has arrived for 12 hours; that is the outside signal. No heartbeat to an
+  external service is added.
+- Materia updates (audit finding GITOPS-001, decided 2026-12-26): accepted
+  that Renovate merges every Materia update automatically, although a broken
+  Materia cannot apply a revert. The manual recovery is described under
+  "Rolling back" in the README.
 
 ## Open technical points
 
