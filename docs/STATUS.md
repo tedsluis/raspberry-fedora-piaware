@@ -5,8 +5,9 @@ Last updated: 2026-12-29
 ## Current phase
 
 Phases 0 to 7 are complete and every acceptance check has passed. The system
-runs unattended. Phase 8, a second receiver, has started; see
-`docs/PLAN.md`.
+runs unattended. Phase 8, a second receiver, is built and running since
+2026-12-29: two receivers feed FlightAware, each with MLAT. What remains is
+watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
 
 ## Acceptance checklist
 
@@ -75,8 +76,8 @@ runs unattended. Phase 8, a second receiver, has started; see
   the second did. No under-voltage message since.
 - The second stick is a generic RTL2838UHIDIR with an R820T tuner and had the
   same factory serial `00000001` as the first. The owner gave it serial
-  `00001092` on the workstation with `scripts/set-sdr-serial.sh`. It must
-  stay out of the Pi until the existing decoder is pinned to `00000001`.
+  `00001092` on the workstation with `scripts/set-sdr-serial.sh`. The
+  original EEPROM is saved under `local/sdr-eeprom/`.
 - Phase 8, step 3: the existing decoder is pinned to serial `00000001`
   (`READSB_RTLSDR_DEVICE`); container, network and secret names in the
   ultrafeeder and piaware templates are variables with the present values
@@ -91,8 +92,9 @@ runs unattended. Phase 8, a second receiver, has started; see
   `ci-dual`, and `ci/check-receivers.py`.
 - Phase 8, step 7: the owner entered the secrets of the second receiver;
   `ultrafeeder-rx2` and `piaware-rx2` are enabled on the Pi and watched by
-  the health check and the host check. Both chains feed FlightAware. MLAT
-  of the second site starts once its location is set at FlightAware (owner).
+  the health check and the host check. Both chains feed FlightAware. The
+  MLAT client of a site starts only after its location is set at
+  FlightAware; the owner did that the same day.
 - The first receiver continues an older FlightAware site: the owner gave it
   another feeder id.
 - Phase 8, step 8: `scripts/coverage-compare.py` records and reports what
@@ -109,28 +111,43 @@ runs unattended. Phase 8, a second receiver, has started; see
 1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
    on 2027-12-08: `dnf system-upgrade` on the Pi, then raise the Fedora
    version in `ci/Containerfile`. The host check warns 60 days ahead.
-2. Watch MLAT for a week. On 2026-12-26 the MLAT client reported "not
-   synchronized" or "clock unstable" in most status lines of the first
-   night; the health check does not look at MLAT.
-3. Optional hardening, to be decided by the owner: disable root ssh login.
-4. Phase 8: watch both receivers for two weeks (no under-voltage or USB
-   alerts, no dropped samples, MLAT synchronized on both), and record the
-   coverage with `scripts/coverage-compare.py`. A powered USB hub for the
-   sticks stays the advice if under-voltage returns.
+2. Phase 8: watch both receivers for two weeks: no under-voltage or USB
+   alerts, no dropped samples, MLAT synchronized on both. The health check
+   does not look at MLAT; on 2026-12-26 the MLAT client of the first
+   receiver reported "not synchronized" or "clock unstable" in most status
+   lines of the night. A powered USB hub for the sticks stays the advice if
+   under-voltage returns.
+3. Phase 8: record the coverage for some weeks with
+   `scripts/coverage-compare.py` on the workstation and decide what the
+   passive antenna adds.
+4. Optional hardening, to be decided by the owner: disable root ssh login.
+5. Optional, from the architecture study: a script that removes a receiver
+   with its volumes, a page title per receiver, memory limits on the
+   containers.
 
 ## Waiting for the owner
 
 - Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
+- Start the coverage recording on the workstation (next step 3).
+- The FlightAware site that the first receiver fed until 2026-12-29 gets no
+  data any more: keep it or remove it at FlightAware.
 
 ## Decisions by the owner
 
 - Firewall: accepted that Podman publishes ports 8080 and 8081 outside the
   firewalld zone, so they are reachable from any source that can route to
-  the Pi, not only the LAN subnet.
+  the Pi, not only the LAN subnet. The same holds for 8082 and 8083 of the
+  second receiver (ports accepted 2026-12-29).
 - Beast outputs (decided 2026-12-26): ports 30005 and 31005 are published
   for the map of the Home Assistant PiAware app, which shows this receiver
   next to its own. Like 8080 and 8081 they are reachable from any source
   that can route to the Pi; they carry the same data as the map on 8080.
+  The second receiver publishes 30015 and 31015 for the same purpose.
+- Second receiver (decided 2026-12-29): two independent chains, combined
+  only in the Home Assistant app; see phase 8 in `docs/PLAN.md`. The second
+  stick went in on the day the power supply was replaced, without the
+  planned week of waiting and without the powered hub; the host check
+  watches for under-voltage and USB trouble.
 - Journal: accepted that readsb prints the coordinates at start-up into the
   journal on the Pi (readable by root and wheel). They are not in git or CI.
 - Monitoring from outside (audit finding MON-001, decided 2026-12-26):
@@ -161,6 +178,17 @@ runs unattended. Phase 8, a second receiver, has started; see
 - Root can still log in over ssh with the key (`prohibit-password`).
 - The feeder id and the ntfy topic URL were pasted into the assistant
   session by the owner; they are in that local transcript, not in git.
+  On 2026-12-29 a log search by the assistant also printed the readsb
+  command line with the coordinates into that transcript.
+- The firewalld rich rules cover ports 8080 and 8081 only (`web_ports` in
+  `ansible/host.yml`). They have no effect on ports published by Podman, so
+  8082 and 8083 work without a rule.
+- The first cold start on the new power supply did not boot; seen once.
+- With two receivers the Pi writes about twice as much to the SSD (around
+  100 kB/s on the first afternoon).
+- The host check counts kernel messages of the last 24 hours, so it kept
+  failing for a day after the power supply was replaced, and
+  `systemctl is-system-running` said `degraded` during that time.
 - The ntfy topic is unauthenticated: anyone who knows its name can read and
   post. Messages contain only the hostname and the failing check.
 - The Ansible run prints harmless "junk after the JSON data" warnings
@@ -178,4 +206,5 @@ runs unattended. Phase 8, a second receiver, has started; see
 - Repo-local tools: `.venv` (ansible-core and collections, versions pinned
   in `ansible/requirements.*`) and
   `.tools/sops`; see the README for how to recreate them.
-- Run the integration test locally with `ci/run-integration.sh`.
+- Run the integration test locally with `ci/run-integration.sh` and
+  `ci/run-integration.sh ci-dual`.

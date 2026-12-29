@@ -1,8 +1,9 @@
 # raspberry-fedora-piaware
 
 A Raspberry Pi 4B (8 GB) that boots Fedora Server 45 from a USB SSD and runs
-a PiAware ADS-B feeder as rootful Podman quadlets, deployed by
-[Materia](https://primamateria.systems) from this repository.
+two PiAware ADS-B receivers, each on its own SDR stick, as rootful Podman
+quadlets, deployed by [Materia](https://primamateria.systems) from this
+repository.
 
 Updates arrive as Renovate pull requests, are tested in GitHub Actions,
 merged automatically, rolled out by Materia on the Pi and verified by a
@@ -32,7 +33,7 @@ flowchart LR
   end
   subgraph pi["Raspberry Pi (home LAN)"]
     MAT["materia-update.timer<br/>every 15 min, root, Podman socket"] --> Q["quadlets, units, scripts"]
-    Q --> SVC["ultrafeeder, piaware"]
+    Q --> SVC["ultrafeeder, piaware<br/>ultrafeeder-rx2, piaware-rx2"]
     MAT --> HC["adsb-healthcheck"]
     KEY["age key /etc/materia/key.txt"] --> MAT
   end
@@ -42,6 +43,10 @@ flowchart LR
 ```
 
 ### ADS-B data flows
+
+The diagram shows one receiver. The second one is the same chain with its
+own stick, containers and network; its host ports are 8082, 8083, 30015 and
+31015. See "Two receivers" below.
 
 ```mermaid
 flowchart LR
@@ -62,10 +67,11 @@ flowchart LR
   HUB -->|"MLAT results, host :31005"| MAP
 ```
 
-Ports 22 (ssh), 8080, 8081, 30005 and 31005 are reachable on the Pi. The
-last two are read-only Beast outputs, so that another machine on the
-network can show this receiver on its own map: 30005 has the aircraft,
-31005 the MLAT results. The Beast inputs exist on the container network
+Ports 22 (ssh), 8080, 8081, 30005 and 31005 are reachable on the Pi, and
+8082, 8083, 30015 and 31015 for the second receiver. The 30000 and 31000
+ports are read-only Beast outputs, so that another machine on the network
+can show a receiver on its own map: 30005 and 30015 have the aircraft,
+31005 and 31015 the MLAT results. The Beast inputs exist on the container network
 only, so nothing can be fed into the stack from outside. MLAT results are
 shown on the map and are not sent back to FlightAware; do not pass them on
 to other sites either (FlightAware's MLAT results licence). All connections
@@ -82,7 +88,7 @@ flowchart TB
   T1["materia-update.timer<br/>every 15 min"] --> M["materia update"]
   M -->|exit 0| OK["materia-ok + adsb-healthcheck"]
   M -->|"exit 1 or timeout (45 min)"| F["materia-failed"]
-  T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks per receiver,<br/>each retried 10 min"]
+  T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks per receiver,<br/>each retried 10 min,<br/>one alert per receiver"]
   OK --> H
   T3["adsb-hostcheck.timer<br/>hourly"] --> HO["adsb-hostcheck.sh<br/>disk, failed units, voltage, USB,<br/>SDR sticks, temperature,<br/>Fedora end of life"]
   H --> N["adsb-notify.sh<br/>on state change, daily reminder"]
@@ -166,7 +172,7 @@ with [sops](https://github.com/getsops/sops) and an age key in
 containers as Podman secrets, so they are not in the quadlet files or in
 `podman inspect`. On the Pi itself they are visible in the journal, in the
 process list and, for the coordinates, in the web interfaces on ports 8080
-and 8081.
+to 8083.
 
 The age private key exists in two places only: `/etc/materia/key.txt` on the
 Pi and `~/.config/sops/age/keys.txt` on the owner's workstation. Keep a
@@ -177,7 +183,8 @@ PI_HOST=<address> scripts/set-secrets.sh
 ```
 
 and commit the resulting file. CI never sees these secrets; it uses
-`ci/attributes/vault.toml` with fake values.
+`ci/attributes/vault.toml` and `ci/attributes-dual/vault.toml` with fake
+values.
 
 `scripts/set-secrets.sh rx2` adds the secrets of a second receiver (the
 position of its antenna and a feeder id of its own) and leaves the existing
@@ -191,10 +198,11 @@ Never use one feeder id on two receivers at the same time.
   network connection with DHCP.
 - An SSD in a USB 3 enclosure that supports UAS, and a micro SD card that is
   used once to update the bootloader.
-- An RTL2832U SDR stick with a 1090 MHz antenna.
+- An RTL2832U SDR stick with a 1090 MHz antenna for every receiver. Two
+  sticks need different serials; see "Giving an SDR stick its own serial".
 - A workstation with Fedora, an ssh key pair in `~/.ssh/id_rsa`, and this
   repository.
-- A FlightAware account, to claim the feeder.
+- A FlightAware account, to claim a feeder id for every receiver.
 - A long, random ntfy topic, subscribed to in the ntfy app on your phone.
   The topic name is the only protection of the topic.
 - A GitHub repository with the settings below.
@@ -270,22 +278,24 @@ mkdir -p .tools   # put the sops binary from the sops releases page in .tools/so
    On a new installation run `scripts/set-secrets.sh` before the playbook.
    It asks for the latitude and longitude, the feeder id (or requests a new
    one through the Pi) and the ntfy topic URL, and writes the encrypted
-   file. Commit that file through a pull request.
+   file. Then run `scripts/set-secrets.sh rx2` for the second receiver.
+   Commit that file through a pull request.
 
 5. **Check.** About 20 minutes after the playbook has finished:
 
    ```
    ssh tedsluis@<address>
    systemctl is-system-running               # running
-   sudo podman ps                            # ultrafeeder and piaware, healthy
+   sudo podman ps                            # two ultrafeeders and two piawares, healthy
    systemctl list-timers 'materia*' 'adsb*'  # three timers with a next run
    sudo podman exec piaware piaware-status   # connected to FlightAware
    ```
 
-   Open `http://<address>:8080/` for the map. piaware needs up to two hours
-   before its health state leaves "starting". On the FlightAware statistics
-   page, set the exact location and height of the antenna (MLAT depends on
-   them) and check that the site reports data.
+   Open `http://<address>:8080/` and `http://<address>:8082/` for the
+   maps. piaware needs up to two hours before its health state leaves
+   "starting". On the FlightAware statistics page of each site, set the
+   exact location and height of the antenna and switch MLAT on (without a
+   location no MLAT client starts), and check that the site reports data.
 
 ### What is not in git
 
@@ -296,9 +306,10 @@ Keep these somewhere safe; a rebuild needs them:
 - The ssh key pair that the playbook installs for the admin user.
 - The GitHub settings in the table above.
 - The address and hardware details of the Pi (`local/`, ignored by git).
-- The map history and graphs live in two Podman volumes on the Pi and are
-  not backed up; after a rebuild they start empty. The statistics at
-  FlightAware are kept as long as the same feeder id is used.
+- The map history and graphs live in two Podman volumes per receiver on
+  the Pi and are not backed up; after a rebuild they start empty. The
+  statistics at FlightAware are kept as long as the same feeder id is used.
+- Which antenna is on which stick; see phase 8 in `docs/PLAN.md`.
 
 ## Daily operation
 
@@ -307,11 +318,11 @@ requests now and then.
 
 | What | Where |
 |------|-------|
-| Live map with history and range (tar1090) | `http://<address>:8080/` |
-| Performance graphs (graphs1090) | `http://<address>:8080/graphs1090/` |
-| FlightAware's view of the receiver (SkyAware) | `http://<address>:8081/` |
-| Beast output for a map on another machine | `<address>:30005` (aircraft), `<address>:31005` (MLAT results) |
-| Feeder statistics, MLAT state, site settings | your "My ADS-B" page at FlightAware |
+| Live map with history and range (tar1090) | `http://<address>:8080/`, second receiver `:8082` |
+| Performance graphs (graphs1090) | `http://<address>:8080/graphs1090/`, second receiver `:8082` |
+| FlightAware's view of the receiver (SkyAware) | `http://<address>:8081/`, second receiver `:8083` |
+| Beast output for a map on another machine | `<address>:30005` (aircraft), `<address>:31005` (MLAT results); second receiver `:30015` and `:31015` |
+| Feeder statistics, MLAT state, site settings | your "My ADS-B" page at FlightAware, one site per receiver |
 | Pending and held-back updates | the Dependency Dashboard issue in this repository |
 
 What happens by itself:
@@ -339,8 +350,13 @@ sudo podman exec piaware piaware-status   # FlightAware connection and MLAT
 cat /var/lib/adsb-healthcheck/*.state     # last reported state per check
 ```
 
-The container logs (`journalctl -u ultrafeeder -u piaware`) contain the
-coordinates and the feeder id; do not paste them anywhere unfiltered.
+The containers of the second receiver are `ultrafeeder-rx2` and
+`piaware-rx2`. The state files are `health` for the first receiver,
+`health-ultrafeeder-rx2` for the second, `host` and `materia`.
+
+The container logs (`journalctl -u ultrafeeder -u piaware`, and the same
+for the second receiver) contain the coordinates and the feeder id; do not
+paste them anywhere unfiltered.
 
 Changes to the host itself (`ansible/host.yml`) are not rolled out by
 Materia. After merging such a change, run the playbook from the workstation
@@ -353,11 +369,14 @@ hourly and covers disk space, failed units, under-voltage, USB disconnects
 and resets, the presence of every SDR stick, temperature and the end of life
 of the Fedora release. Under-voltage and USB trouble are counted in the
 kernel log of the last 24 hours, so such an alert clears only after a full
-day without a new event. Nothing alerts when the Pi itself is down.
+day without a new event. While the host check fails,
+`systemctl is-system-running` says `degraded`. Nothing alerts when the Pi
+itself is down.
 
 A changed secret reaches a container only when it restarts: after
-`scripts/set-secrets.sh`, run
-`sudo systemctl restart ultrafeeder piaware` on the Pi.
+`scripts/set-secrets.sh` and the next rollout, restart the containers that
+use it on the Pi, for example `sudo systemctl restart ultrafeeder piaware`
+or `sudo systemctl restart piaware-rx2`.
 
 The operating system updates itself every night around 04:00
 (`dnf5-automatic`) and reboots when needed. Renovate opens pull requests
@@ -385,7 +404,7 @@ writes a saved EEPROM back.
 
 | Alert | First look | Usual fix |
 |-------|-----------|-----------|
-| ADS-B health check failed | `sudo podman ps`, `journalctl -u adsb-healthcheck -n 30` | Wait for the recovery message after a rollout or an internet outage; otherwise `sudo systemctl restart ultrafeeder piaware` |
+| ADS-B health check failed | `sudo podman ps`, `journalctl -u adsb-healthcheck -n 30`; the alert names the receiver | Wait for the recovery message after a rollout or an internet outage; otherwise restart that receiver: `sudo systemctl restart ultrafeeder piaware` or `sudo systemctl restart ultrafeeder-rx2 piaware-rx2` |
 | "readsb message counter" in that alert | Is the SDR stick still there: `lsusb` | Replug the stick; readsb retries by itself |
 | Materia rollout failed | `journalctl -u materia-update -n 50` | Often GitHub or the registry was unreachable and the next run succeeds; after a bad change see "Rolling back" |
 | Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |

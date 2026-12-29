@@ -1,7 +1,8 @@
 # Plan
 
-All phases below are implemented; `docs/STATUS.md` tracks what is proven and
-what is still open. This document records the design and the reasons.
+All phases below are implemented; of phase 8 the comparison of the coverage
+is still running. `docs/STATUS.md` tracks what is proven and what is still
+open. This document records the design and the reasons.
 
 Upstream facts below were checked on 2026-12-25. "Unverified" means the
 documentation did not settle it and it must be tested.
@@ -11,8 +12,8 @@ documentation did not settle it and it must be tested.
 | # | Question | Answer |
 |---|----------|--------|
 | 1 | microSD card available? | Yes, 59.5 GB card in the workstation reader; route A |
-| 2 | SDR stick model | Generic RTL2832U; `READSB_GAIN=auto`, no bias tee |
-| 3 | Feeder id | New one, claimed by the owner in phase 4 |
+| 2 | SDR stick model | Generic RTL2832U; `READSB_GAIN=auto`, no bias tee. Since phase 8 two of them, serials `00000001` and `00001092` |
+| 3 | Feeder id | New one, claimed by the owner in phase 4. Since phase 8 one per receiver; the first receiver continues an older site of the owner |
 | 4 | Antenna height | 8 m above sea level; coordinates entered encrypted by the owner |
 | 5 | Network | Wired, DHCP reservation on the MAC (address in `local/host-facts.md`); hostname `raspberry-fedora-piaware` |
 | 6 | GitHub repo | `tedsluis/raspberry-fedora-piaware`, public, ssh remote; no deploy key needed |
@@ -219,7 +220,8 @@ Decisions of the owner (2026-12-29):
   app combines them with its own receiver. The goal is better coverage on
   the owner's own map.
 - The Pi gets the official 3 A power supply; both sticks go on a powered
-  USB hub.
+  USB hub. In practice (2026-12-29) both sticks are plugged straight into
+  the Pi and the hub waits until under-voltage returns.
 - Ports for the second chain: 8082 (map), 8083 (SkyAware), 30015 (Beast)
   and 31015 (MLAT results).
 - Antennas: the passive Jetvision Diapason MCX on the first stick
@@ -239,7 +241,9 @@ Steps, each its own pull request:
    with `_TRANSPORT=kernel`, because `journalctl -k` shows only the current
    boot.
 2. Power supply and powered hub (owner). Check: seven days without an
-   under-voltage or USB alert.
+   under-voltage or USB alert. Done differently: the owner replaced the
+   power supply and plugged in the second stick on the same day, without
+   the hub; the host check of step 1 does the watching.
 3. Pin the existing decoder to serial `00000001` and turn names, ports and
    secret names in the templates into variables, without changing the
    rendered units otherwise. This must be rolled out before the second
@@ -253,4 +257,19 @@ Steps, each its own pull request:
    volumes.
 7. Plug in the second stick (owner), enable the second chain, add it to the
    Home Assistant app.
-8. Compare the coverage of both receivers over several weeks.
+8. Compare the coverage of both receivers over several weeks
+   (`scripts/coverage-compare.py`).
+
+How it was built, where that differs from what one would expect:
+
+- The second chain is a pair of components with copies of the templates,
+  not one component used twice: a Materia host lists a component once.
+  `ci/check-receivers.py` keeps the copies identical, so an image update
+  from Renovate must change both files in one pull request.
+- Podman secrets made by Materia are named after the attribute only, so the
+  attributes of the second chain have their own names (`latitudeRx2`,
+  `longitudeRx2`, `feederIdRx2`).
+- The integration job runs the test twice in one job, with one and with two
+  receivers, so that the required check keeps its name.
+- readsb gets the full eight-digit serial; it reads a short number as a
+  device index.
