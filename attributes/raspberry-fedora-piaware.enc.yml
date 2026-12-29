@@ -3,7 +3,7 @@ components:
         latitude: ENC[AES256_GCM,data:x2FLA4IYrZk=,iv:vjIrdbNRrtKDh8YULz41fagcewm6hVoIbuAQZVQgsYk=,tag:GOs8j9wUXANmZU6kBFhnxA==,type:str]
         longitude: ENC[AES256_GCM,data:jW6WpG+oEA==,iv:INjTKCAMJXYmN7JtbU3MgYpz5Bie1Alla/2fy6JKKYs=,tag:Me5hQGNTPPlgwqeEGwiZ1Q==,type:str]
     piaware:
-        feederId: ENC[AES256_GCM,data:AsKQW1UazEN5AySFhttT7G+geBRx65pDkmCmZRCauWrgS+xy,iv:wNyJfBEW7ymzoUBZE3/JIxo/OiDSQvcyucBGZBQKCLg=,tag:wp8gWzorIt5TV7poPLdCew==,type:str]
+        feederId: ENC[AES256_GCM,data:gWkAj2WziHPIjdAejy6FTmjcQlY1iwzfi285MJ0XFbfBOM8H,iv:FUub89cOL25r/bRdB4JTc7DO2+mtfKTelAEi4ed7jZ4=,tag:moCk7+uAamrd7mUpSpovqg==,type:str]
     healthcheck:
         ntfyUrl: ENC[AES256_GCM,data:5vEfcmFm4U7c6QCiJsKzgvqaCv7fg0Nptd411YRy0Pd3ozISeZUnnP1BsyKU89jKOQ==,iv:2ZIFJmWIu9Q5+gbAhFzVjB/it2uIVfx/Av9CrxYFxh0=,tag:ovVmEg2mEV57d40N0Hgc6g==,type:str]
     ultrafeeder-rx2:
@@ -22,7 +22,7 @@ sops:
             HLYU9A4wWnBA1kpbDT7DVhbQoDkZICO61+pIHiWLYqkgBCDSlzDAzg==
             -----END AGE ENCRYPTED FILE-----
           recipient: age16ls8fdtxx4pawlnuylteyy5gqxr8epfljue3d6wh2kw8awhej4tszx63jh
-    lastmodified: "2026-12-29T12:49:41Z"
-    mac: ENC[AES256_GCM,data:DmOtq+vhyndMMemn32pt/9dZG5HMYraE2jRCbvZIPiIqhdzNS9PuGRGQY0L7+Mh8CW6qFLYIcv+XpFOKZ1nxVvrys2mzenhdmOuLgS3b/kWx/ff1nLXazJwO53wBWwqEOnyZ4frcNdeFDO8S5fsFWC3gDQZiA9IUjxZUi52SBJA=,iv:XdSYMWNGOhjFJLjmNGGj/a/zVTie7FYqbciFFosqIpo=,tag:oil5EiKUCQXwkqy0AaIOeg==,type:str]
+    lastmodified: "2026-12-29T13:43:48Z"
+    mac: ENC[AES256_GCM,data:YBVIZ6SsA9Zy86TqiyF4f+iRj91ZLTg5AQcUbS7HnNxCt0k6ztsrsP830gL1j2DVBg3m94jTTNns+7VMtyrV7qFemURyCMscVvGPyMjhtITnsnCd6BIjgprZRVY0gUBeN5lv33YxB/B5HmbtNDLTSTDDgRDd8GZUC9con81UsRQ=,iv:QbfLcnS8tqNsu1R5Xdh5RT1BTAgdjxdpYurPBEAmj5U=,tag:C7jMWYACM4BjG9QJhLY48A==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3
