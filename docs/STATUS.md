@@ -91,7 +91,18 @@ runs unattended. Phase 8, a second receiver, has started; see
   `ci-dual`, and `ci/check-receivers.py`.
 - Phase 8, step 7: the owner entered the secrets of the second receiver;
   `ultrafeeder-rx2` and `piaware-rx2` are enabled on the Pi and watched by
-  the health check and the host check.
+  the health check and the host check. Both chains feed FlightAware. MLAT
+  of the second site starts once its location is set at FlightAware (owner).
+- The first receiver continues an older FlightAware site: the owner gave it
+  another feeder id.
+- Phase 8, step 8: `scripts/coverage-compare.py` records and reports what
+  each receiver adds to the other.
+- 2026-12-29, confirmed by the owner: MLAT works on both sites, and the
+  PiAware app on Home Assistant shows both receivers of the Pi next to its
+  own. Stick `00000001` has the passive antenna, stick `00001092` the active
+  one with the external bias tee. Both sticks are plugged straight into the
+  Pi, without the powered hub; no under-voltage message since the new power
+  supply.
 
 ## Next steps
 
@@ -102,10 +113,10 @@ runs unattended. Phase 8, a second receiver, has started; see
    synchronized" or "clock unstable" in most status lines of the first
    night; the health check does not look at MLAT.
 3. Optional hardening, to be decided by the owner: disable root ssh login.
-4. Phase 8, in this order (see `docs/PLAN.md`): replace the power supply
-   and add the powered hub (owner), wait for seven days without an
-   under-voltage alert, give the second stick its own serial, pin the
-   existing decoder to its serial, and only then plug in the second stick.
+4. Phase 8: watch both receivers for two weeks (no under-voltage or USB
+   alerts, no dropped samples, MLAT synchronized on both), and record the
+   coverage with `scripts/coverage-compare.py`. A powered USB hub for the
+   sticks stays the advice if under-voltage returns.
 
 ## Waiting for the owner
 

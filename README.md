@@ -135,6 +135,16 @@ component list of the host in `MANIFEST.toml` and `chains` and `sdrSerials`
 in `components/healthcheck/MANIFEST.toml`; the lint job checks that they
 agree. Removing the components keeps the volumes with their history.
 
+`scripts/coverage-compare.py` shows what each receiver adds to the other. It
+reads `data/aircraft.json` of the receivers every ten seconds and counts, per
+distance, altitude and direction, the positions that both or only one of
+them received:
+
+```sh
+scripts/coverage-compare.py record rx1=http://<address>:8080 rx2=http://<address>:8082
+scripts/coverage-compare.py report
+```
+
 ## Repository layout
 
 ```
@@ -143,7 +153,7 @@ components/            Materia components (quadlets, units, scripts)
 attributes/            sops-encrypted secrets for the Pi
 ci/                    integration test, lint checks, test attributes, test host image
 ansible/               host baseline playbook
-scripts/               recovery card, secrets and SDR serial helpers
+scripts/               recovery card, secrets, SDR serial and coverage helpers
 .github/workflows/     CI
 renovate.json          update policy
 ```
