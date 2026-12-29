@@ -105,6 +105,11 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
   one with the external bias tee. Both sticks are plugged straight into the
   Pi, without the powered hub; no under-voltage message since the new power
   supply.
+- 2026-12-29: firewalld rules for ports 8082 and 8083 added by the
+  playbook. Reboot test with two receivers: the Pi was back in 75 seconds
+  with all four containers healthy, each decoder on its own stick, both
+  feeders connected to FlightAware with a running MLAT client, no dropped
+  samples and no under-voltage message.
 
 ## Next steps
 
@@ -130,7 +135,14 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
 - Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
 - Start the coverage recording on the workstation (next step 3).
 - The FlightAware site that the first receiver fed until 2026-12-29 gets no
-  data any more: keep it or remove it at FlightAware.
+  data any more. It stays in the account as an inactive site; whether
+  FlightAware removes it by itself is not verified. Expect its "no data"
+  e-mail, and remove the site at FlightAware if it should go.
+- Check on 2026-12-30 after noon that the host check is `ok` again (the
+  under-voltage messages of the old power supply are then older than 24
+  hours). If it still fails, there is new under-voltage: place the powered
+  hub.
+- Decide on the optional items under next steps 4 and 5.
 
 ## Decisions by the owner
 
@@ -180,9 +192,6 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
   session by the owner; they are in that local transcript, not in git.
   On 2026-12-29 a log search by the assistant also printed the readsb
   command line with the coordinates into that transcript.
-- The firewalld rich rules cover ports 8080 and 8081 only (`web_ports` in
-  `ansible/host.yml`). They have no effect on ports published by Podman, so
-  8082 and 8083 work without a rule.
 - The first cold start on the new power supply did not boot; seen once.
 - With two receivers the Pi writes about twice as much to the SSD (around
   100 kB/s on the first afternoon).

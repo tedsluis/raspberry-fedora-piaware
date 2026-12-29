@@ -13,8 +13,8 @@
     host_timezone: Europe/Amsterdam
     admin_user: tedsluis
     admin_pubkey: "{{ lookup('ansible.builtin.file', '~/.ssh/id_rsa.pub') }}"
-    # tar1090 map (ultrafeeder) and SkyAware (piaware)
-    web_ports: [8080, 8081]
+    # tar1090 map (ultrafeeder) and SkyAware (piaware), of both receivers
+    web_ports: [8080, 8081, 8082, 8083]
     # Nightly window for unattended OS updates, including a reboot if needed
     auto_update_time: "04:00"
     # The age private key that decrypts the Materia attributes. It is copied
