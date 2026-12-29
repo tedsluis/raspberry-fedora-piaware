@@ -222,9 +222,10 @@ Decisions of the owner (2026-12-29):
   USB hub.
 - Ports for the second chain: 8082 (map), 8083 (SkyAware), 30015 (Beast)
   and 31015 (MLAT results).
-- Antennas: the passive Jetvision Diapason MCX (in use today) and the
-  active Jetvision Diapason with its external bias tee, mounted one below
-  the other. The bias tee of the stick stays off.
+- Antennas: the passive Jetvision Diapason MCX on the first stick
+  (`00000001`) and the active Jetvision Diapason with its external bias tee
+  on the second (`00001092`), mounted one below the other. The bias tee of
+  the stick stays off.
 
 Why two chains and no combined feed: Beast timestamps count the sample
 clock of one stick. An MLAT client that reads two sticks through one
