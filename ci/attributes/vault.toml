@@ -15,3 +15,5 @@ healthcheckEnabled = false
 ntfyUrl = ""
 # Empty: CI has no SDR stick.
 sdrSerials = ""
+# One receiver on this host; the default lists the two of the Pi.
+chains = "ultrafeeder:piaware"
