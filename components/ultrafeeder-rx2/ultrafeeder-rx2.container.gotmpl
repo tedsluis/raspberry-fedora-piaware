@@ -1,0 +1,57 @@
+[Unit]
+Description=ADS-B ultrafeeder (readsb and tar1090)
+# Keep retrying: no start limit, so systemd never gives up for good.
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=30s
+TimeoutStartSec=900
+
+[Container]
+Image=ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest@sha256:a49da244b5eb53848c84af542e0587d87f3800776f7471d90af20b0de46a4de8
+ContainerName={{ .containerName }}
+HostName={{ .containerName }}
+Network={{ .networkName }}.network
+PublishPort={{ .webPort }}:80
+# Read-only Beast outputs for another machine on the network that shows this
+# receiver on its own map: the aircraft, and the MLAT results (from mlathub).
+# Nothing can be sent in through them; the Beast inputs stay unpublished.
+PublishPort={{ .beastPort }}:30005
+PublishPort={{ .mlatResultsPort }}:31005
+Environment=TZ={{ .timezone }}
+Environment=LOGLEVEL=error
+Environment=READSB_RX_LOCATION_ACCURACY=2
+Environment=READSB_STATS_RANGE=true
+Environment=UPDATE_TAR1090=false
+Environment=TAR1090_ENABLE_AC_DB=true
+# Days of flight history to keep; without it the volume grows without limit.
+Environment=MAX_GLOBE_HISTORY=365
+{{ secretEnv .latitudeSecret "READSB_LAT" }}
+{{ secretEnv .longitudeSecret "READSB_LON" }}
+{{- if .sdrEnabled }}
+Environment=READSB_DEVICE_TYPE=rtlsdr
+Environment=READSB_GAIN=auto
+# Without a serial readsb takes the first stick it finds, which is a matter
+# of chance once a second stick is plugged in.
+Environment=READSB_RTLSDR_DEVICE={{ .sdrSerial }}
+Volume=/dev/bus/usb:/dev/bus/usb
+PodmanArgs=--device-cgroup-rule "c 189:* rwm"
+{{- end }}
+Tmpfs=/run:exec,size=256M
+Tmpfs=/var/log:size=32M
+Volume={{ .containerName }}-globe-history.volume:/var/globe_history
+Volume={{ .containerName }}-graphs1090.volume:/var/lib/collectd
+Volume=/proc/diskstats:/proc/diskstats:ro
+# Podman ignores the healthcheck defined in the image (OCI format).
+HealthCmd=/healthcheck.sh
+HealthInterval=2m
+HealthTimeout=30s
+HealthRetries=3
+HealthStartPeriod={{ .healthStartPeriod }}
+# An unhealthy container is killed; Restart=on-failure then starts a new one.
+# Not set for piaware: its check also fails when FlightAware is unreachable.
+HealthOnFailure=kill
+
+[Install]
+WantedBy=multi-user.target

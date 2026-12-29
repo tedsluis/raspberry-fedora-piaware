@@ -42,6 +42,9 @@ jobs:
       - name: Attribute names
         run: python3 ci/check-attributes.py
 
+      - name: Receivers
+        run: python3 ci/check-receivers.py
+
       - name: Renovate config
         run: >-
           docker run --rm -v "$PWD":/usr/src/app --workdir /usr/src/app
@@ -51,7 +54,7 @@ jobs:
   integration:
     name: Integration (arm64)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,3 +70,9 @@ jobs:
       # network without a route to the internet.
       - name: Run the integration test
         run: ci/run-integration.sh
+
+      # The same test on a host with two receivers, followed by the checks
+      # of the second one. One job with two steps, so that the required
+      # check keeps its name.
+      - name: Run the integration test with two receivers
+        run: ci/run-integration.sh ci-dual

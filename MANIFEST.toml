@@ -5,3 +5,8 @@ Components = ["materia", "ultrafeeder", "piaware", "healthcheck"]
 # Host used by the CI integration test (no SDR, no FlightAware).
 [Hosts.ci]
 Components = ["ultrafeeder", "piaware", "healthcheck"]
+
+# CI host with both receivers, to test the second one before and while the
+# Pi runs it.
+[Hosts.ci-dual]
+Components = ["ultrafeeder", "piaware", "ultrafeeder-rx2", "piaware-rx2", "healthcheck"]
