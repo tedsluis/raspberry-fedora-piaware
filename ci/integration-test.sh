@@ -262,8 +262,30 @@ cat /tmp/healthcheck.txt
 [[ "$status" -eq 1 ]] || { echo "FAILED: expected exit status 1, got $status" >&2; exit 1; }
 [[ "$(grep -c '^ok: ' /tmp/healthcheck.txt)" -eq 4 ]] || { echo "FAILED: expected four passing checks" >&2; exit 1; }
 grep -q '^FAILED: piaware is connected to FlightAware and feeding$' /tmp/healthcheck.txt
+grep -q '^ok: readsb message counter of ultrafeeder increases$' /tmp/healthcheck.txt
 [[ "$(</var/lib/adsb-healthcheck/health.state)" == fail ]]
 echo "ok: the health check passes four checks and reports the missing feed"
+
+# A receiver without a piaware, and a receiver that does not exist: each
+# chain is reported under its own key and a missing one is a failure.
+step "health check per receiver"
+systemctl show -p Environment --value adsb-healthcheck.service | grep -q 'ADSB_CHAINS=ultrafeeder:piaware'
+(for _ in $(seq 1 12); do
+    python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 20 >/dev/null 2>&1 || true
+    sleep 5
+done) &
+injector=$!
+status=0
+NTFY_URL="" RETRY_SECONDS=0 ADSB_CHAINS="ultrafeeder: ultrafeeder-none:piaware-none" \
+    /usr/local/bin/adsb-healthcheck.sh >/tmp/healthcheck.txt 2>&1 || status=$?
+kill "$injector" 2>/dev/null || true
+cat /tmp/healthcheck.txt
+[[ "$status" -eq 1 ]] || { echo "FAILED: expected exit status 1, got $status" >&2; exit 1; }
+[[ "$(grep -c '^ok: ' /tmp/healthcheck.txt)" -eq 3 ]] || { echo "FAILED: expected three passing checks" >&2; exit 1; }
+[[ "$(grep -c '^FAILED: .*-none' /tmp/healthcheck.txt)" -eq 5 ]] || { echo "FAILED: expected five failures for the missing receiver" >&2; exit 1; }
+[[ "$(</var/lib/adsb-healthcheck/health.state)" == ok ]]
+[[ "$(</var/lib/adsb-healthcheck/health-ultrafeeder-none.state)" == fail ]]
+echo "ok: each receiver is checked and reported on its own"
 
 step "result"
 podman ps

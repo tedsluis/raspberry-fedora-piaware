@@ -83,6 +83,8 @@ runs unattended. Phase 8, a second receiver, has started; see
   as defaults.
 - Phase 8, step 4: `scripts/set-secrets.sh rx2` adds the secrets of the
   second receiver without replacing the existing ones.
+- Phase 8, step 5: the health check runs per receiver (`chains`) and
+  reports each receiver under its own key.
 
 ## Next steps
 
