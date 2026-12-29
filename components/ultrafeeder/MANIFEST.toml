@@ -3,12 +3,21 @@ Secrets = ["latitude", "longitude"]
 
 [Defaults]
 timezone = "Europe/Amsterdam"
+# Names are variables so that a second receiver can use the same template.
+containerName = "ultrafeeder"
+networkName = "adsb"
+# Names of the attributes that hold the position of this receiver's antenna
+latitudeSecret = "latitude"
+longitudeSecret = "longitude"
 webPort = 8080
 # Beast output of readsb and of mlathub, for a map on another machine
 beastPort = 30005
 mlatResultsPort = 31005
 # false in CI: no SDR, Beast data is injected on port 30004 instead
 sdrEnabled = true
+# Serial of the stick of this receiver, all eight digits: readsb reads a short
+# number as a device index. The host check expects it too (sdrSerials).
+sdrSerial = "00000001"
 healthStartPeriod = "10m"
 # true in CI: isolates the containers from the internet
 networkInternal = false

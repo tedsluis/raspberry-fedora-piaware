@@ -3,6 +3,13 @@ Secrets = ["feederId"]
 
 [Defaults]
 timezone = "Europe/Amsterdam"
+# Names are variables so that a second receiver can use the same template.
+containerName = "piaware"
+networkName = "adsb"
+# The ultrafeeder this feeder reads from; one feeder reads exactly one decoder.
+beastHost = "ultrafeeder"
+# Name of the attribute that holds the feeder id
+feederIdSecret = "feederId"
 webPort = 8081
 # false in CI: the upstream healthcheck needs a live FlightAware connection
 healthcheckEnabled = true
