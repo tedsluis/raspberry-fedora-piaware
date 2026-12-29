@@ -348,7 +348,16 @@ if [[ "$ci_host" == ci-dual ]]; then
     fi
     messages_of() { podman exec "$1" jq -r .messages /run/readsb/aircraft.json; }
     rx2_ip="$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' ultrafeeder-rx2)"
-    sleep 3
+    # An injector of an earlier step may still be sending: stop it and wait
+    # until the counter of the first receiver stands still.
+    pkill -f beast-inject.py || true
+    quiet() {
+        local first
+        first="$(messages_of ultrafeeder)"
+        sleep 5
+        [[ "$(messages_of ultrafeeder)" == "$first" ]]
+    }
+    wait_for "the first receiver is quiet" 60 quiet
     rx1_before="$(messages_of ultrafeeder)" rx2_before="$(messages_of ultrafeeder-rx2)"
     python3 "$src/ci/beast-inject.py" "$rx2_ip" 30004 20
     sleep 3
