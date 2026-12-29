@@ -4,10 +4,10 @@
 [Defaults]
 # The receivers the health check watches: "<ultrafeeder>:<piaware>",
 # separated by spaces.
-chains = "ultrafeeder:piaware"
+chains = "ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2"
 # Serials of the SDR sticks the host check expects, separated by spaces.
 # Empty in CI: there is no SDR.
-sdrSerials = "00000001"
+sdrSerials = "00000001 00001092"
 
 [[Services]]
 Service = "adsb-healthcheck.timer"
