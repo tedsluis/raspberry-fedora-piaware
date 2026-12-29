@@ -120,7 +120,7 @@ components/            Materia components (quadlets, units, scripts)
 attributes/            sops-encrypted secrets for the Pi
 ci/                    integration test, test attributes, test host image
 ansible/               host baseline playbook
-scripts/               recovery card and secrets helpers
+scripts/               recovery card, secrets and SDR serial helpers
 .github/workflows/     CI
 renovate.json          update policy
 ```
@@ -324,6 +324,24 @@ The operating system updates itself every night around 04:00
 (`dnf5-automatic`) and reboots when needed. Renovate opens pull requests
 between 01:00 and 03:00, so that a rollout is finished before that.
 
+### Giving an SDR stick its own serial
+
+readsb picks its stick by serial number, and generic sticks all leave the
+factory as `00000001`. A second stick therefore needs another serial before
+it goes into the Pi. Do this on the workstation, with only that stick
+plugged in:
+
+```sh
+sudo scripts/set-sdr-serial.sh             # show the stick, save its EEPROM
+sudo scripts/set-sdr-serial.sh 00001092    # the same, then write the serial
+```
+
+The script takes `rtl_eeprom` from the pinned ultrafeeder image, saves the
+EEPROM under `local/sdr-eeprom/` first, asks for confirmation, and checks
+the serial after the stick is replugged. Use eight digits with a leading
+zero: readsb reads a short number as a device index. `--restore <file>`
+writes a saved EEPROM back.
+
 ### When an alert arrives
 
 | Alert | First look | Usual fix |
@@ -334,7 +352,7 @@ between 01:00 and 03:00, so that a rollout is finished before that.
 | Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |
 | "under-voltage events" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep -i voltage` | Use the official 5.1 V 3 A power supply and its cable; put the SDR sticks on a powered USB hub |
 | "disconnects or resets" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep 'usb '` | Expected for a day after replugging something; otherwise check the cable, the hub and the power supply |
-| "no stick with serial" or "sticks with serial" in that alert | `grep . /sys/bus/usb/devices/*/serial` | Replug the stick; two sticks with the same serial need a new serial on one of them (`rtl_eeprom`). The expected serials are `sdrSerials` in `components/healthcheck/MANIFEST.toml` |
+| "no stick with serial" or "sticks with serial" in that alert | `grep . /sys/bus/usb/devices/*/serial` | Replug the stick; two sticks with the same serial need a new serial on one of them (`scripts/set-sdr-serial.sh`). The expected serials are `sdrSerials` in `components/healthcheck/MANIFEST.toml` |
 | FlightAware: no data | Is the Pi reachable over ssh | Power, network, or the SSD |
 
 ### Upgrading Fedora
