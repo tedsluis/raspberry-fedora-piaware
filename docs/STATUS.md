@@ -91,7 +91,12 @@ runs unattended. Phase 8, a second receiver, has started; see
   `ci-dual`, and `ci/check-receivers.py`.
 - Phase 8, step 7: the owner entered the secrets of the second receiver;
   `ultrafeeder-rx2` and `piaware-rx2` are enabled on the Pi and watched by
-  the health check and the host check.
+  the health check and the host check. Both chains feed FlightAware. MLAT
+  of the second site starts once its location is set at FlightAware (owner).
+- The first receiver continues an older FlightAware site: the owner gave it
+  another feeder id.
+- Phase 8, step 8: `scripts/coverage-compare.py` records and reports what
+  each receiver adds to the other.
 
 ## Next steps
 
