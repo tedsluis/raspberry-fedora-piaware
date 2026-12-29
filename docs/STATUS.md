@@ -1,11 +1,12 @@
 # Status
 
-Last updated: 2026-12-26
+Last updated: 2026-12-29
 
 ## Current phase
 
-All phases are complete and every acceptance check has passed. The system
-runs unattended.
+Phases 0 to 7 are complete and every acceptance check has passed. The system
+runs unattended. Phase 8, a second receiver, has started; see
+`docs/PLAN.md`.
 
 ## Acceptance checklist
 
@@ -61,6 +62,14 @@ runs unattended.
   under-voltage, temperature, Fedora end of life), a daily reminder while a
   check keeps failing, a limit on the flight history, pinned Ansible
   versions.
+- 2026-12-29: architecture study for a second RTL-SDR stick on 1090 MHz
+  (kept outside git) and the owner's decisions, recorded in `docs/PLAN.md`
+  under phase 8. The read-only inspection for that study found 56
+  under-voltage messages in the kernel log in three days while the host
+  check reported `ok`: it sampled the flag once an hour.
+- Phase 8, step 1: the host check counts under-voltage messages and USB
+  disconnects and resets in the kernel log of the last 24 hours, and checks
+  that every expected SDR serial belongs to exactly one USB device.
 
 ## Next steps
 
@@ -71,6 +80,10 @@ runs unattended.
    synchronized" or "clock unstable" in most status lines of the first
    night; the health check does not look at MLAT.
 3. Optional hardening, to be decided by the owner: disable root ssh login.
+4. Phase 8, in this order (see `docs/PLAN.md`): replace the power supply
+   and add the powered hub (owner), wait for seven days without an
+   under-voltage alert, give the second stick its own serial, pin the
+   existing decoder to its serial, and only then plug in the second stick.
 
 ## Waiting for the owner
 

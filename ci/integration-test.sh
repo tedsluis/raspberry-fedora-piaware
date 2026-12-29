@@ -187,25 +187,59 @@ systemd-analyze verify adsb-healthcheck.service materia-failed.service materia-o
 [[ "$(systemctl show -p TimeoutStartUSec --value adsb-healthcheck.service)" != infinity ]]
 systemd-analyze verify adsb-hostcheck.service
 [[ "$(systemctl is-enabled adsb-hostcheck.timer)" == enabled ]]
+systemctl show -p Environment --value adsb-hostcheck.service | grep -q 'SDR_SERIALS='
 NTFY_URL="" /usr/local/bin/adsb-notify.sh ci-test fail "not sent"
 [[ "$(</var/lib/adsb-healthcheck/ci-test.state)" == fail ]]
 echo "ok: health check units are installed and valid"
 
-# The host check must run all five checks. Its result depends on the test
+# The host check must run all seven checks. Its result depends on the test
 # host, so only a disk limit of 0 is asserted to raise a problem.
 step "host check script"
 status=0
 NTFY_URL="" /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1 || status=$?
 cat /tmp/hostcheck.txt
 [[ "$status" -le 1 ]] || { echo "FAILED: unexpected exit status $status" >&2; exit 1; }
-[[ "$(grep -c -E '^(ok|PROBLEM): ' /tmp/hostcheck.txt)" -eq 5 ]] || { echo "FAILED: expected five checks" >&2; exit 1; }
+[[ "$(grep -c -E '^(ok|PROBLEM): ' /tmp/hostcheck.txt)" -eq 7 ]] || { echo "FAILED: expected seven checks" >&2; exit 1; }
 if NTFY_URL="" DISK_LIMIT_PERCENT=0 /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1; then
     echo "FAILED: a full disk was not reported" >&2
     exit 1
 fi
 grep -q '^PROBLEM: root filesystem has free space' /tmp/hostcheck.txt
 [[ "$(</var/lib/adsb-healthcheck/host.state)" == fail ]]
-echo "ok: the host check runs five checks and reports a full disk"
+echo "ok: the host check runs seven checks and reports a full disk"
+
+# Under-voltage and USB trouble come from the kernel log, the sticks from
+# sysfs. Both are replaced by fixtures: CI has no Pi and no SDR.
+step "host check: power, USB and SDR sticks"
+fixture="$(mktemp -d)"
+mkdir -p "$fixture/usb/1-1.1" "$fixture/usb/1-1.2" "$fixture/usb/2-1"
+echo 00000001 >"$fixture/usb/1-1.1/serial"
+echo 00001092 >"$fixture/usb/1-1.2/serial"
+echo DISK >"$fixture/usb/2-1/serial"
+printf '%s\n' 'usb 1-1.1: new high-speed USB device number 3 using xhci_hcd' >"$fixture/quiet.log"
+printf '%s\n' \
+    'hwmon hwmon0: Undervoltage detected!' \
+    'hwmon hwmon0: Voltage normalised' \
+    'hwmon hwmon0: Undervoltage detected!' \
+    'usb 1-1.3: USB disconnect, device number 3' \
+    'usb 2-1: reset SuperSpeed USB device number 2 using xhci_hcd' >"$fixture/trouble.log"
+hostcheck() {
+    NTFY_URL="" USB_DEVICES_DIR="$fixture/usb" /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1 || true
+    cat /tmp/hostcheck.txt
+}
+KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="00000001 00001092" hostcheck
+grep -q '^ok: power supply voltage' /tmp/hostcheck.txt
+grep -q '^ok: USB devices stay connected' /tmp/hostcheck.txt
+grep -q '^ok: SDR sticks are present' /tmp/hostcheck.txt
+KERNEL_LOG_FILE="$fixture/trouble.log" SDR_SERIALS="00000001 00000002" hostcheck
+grep -q '^PROBLEM: power supply voltage: .*: 2 under-voltage events' /tmp/hostcheck.txt
+grep -q '^PROBLEM: USB devices stay connected: 2 disconnects or resets' /tmp/hostcheck.txt
+grep -q '^PROBLEM: SDR sticks are present: no stick with serial 00000002$' /tmp/hostcheck.txt
+echo 00000001 >"$fixture/usb/1-1.2/serial"
+KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="00000001" hostcheck
+grep -q '^PROBLEM: SDR sticks are present: 2 sticks with serial 00000001$' /tmp/hostcheck.txt
+rm -rf "$fixture"
+echo "ok: the host check counts under-voltage and USB events and checks the SDR serials"
 
 step "upstream health scripts exist"
 podman exec ultrafeeder test -x /healthcheck.sh

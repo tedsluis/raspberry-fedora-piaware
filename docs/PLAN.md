@@ -203,3 +203,53 @@ private repositories.
   piaware connected to FlightAware.
 - Alerting through the channel from question 7, built after approval.
 - README: rollback by reverting the commit; test once on purpose.
+
+## Phase 8: second receiver
+
+A second RTL-SDR stick on 1090 MHz with its own antenna. The research behind
+this phase (hardware limits, FlightAware and MLAT, alternatives, tests) is
+an architecture study that is kept outside git.
+
+Decisions of the owner (2026-12-29):
+
+- Two independent chains on the Pi, one per stick: each its own ultrafeeder,
+  piaware, feeder id, MLAT client, network and volumes. Nothing on the Pi
+  combines the two.
+- Both chains feed FlightAware and the PiAware app on Home Assistant; the
+  app combines them with its own receiver. The goal is better coverage on
+  the owner's own map.
+- The Pi gets the official 3 A power supply; both sticks go on a powered
+  USB hub.
+- Ports for the second chain: 8082 (map), 8083 (SkyAware), 30015 (Beast)
+  and 31015 (MLAT results).
+- Antennas: the passive Jetvision Diapason MCX (in use today) and the
+  active Jetvision Diapason with its external bias tee, mounted one below
+  the other. The bias tee of the stick stays off.
+
+Why two chains and no combined feed: Beast timestamps count the sample
+clock of one stick. An MLAT client that reads two sticks through one
+decoder gets two unrelated clocks, so every MLAT client reads exactly one
+decoder, and a decoder reads exactly one stick.
+
+Steps, each its own pull request:
+
+1. Host check: count under-voltage and USB events from the kernel log and
+   check the SDR serials. The check takes the messages from the journal
+   with `_TRANSPORT=kernel`, because `journalctl -k` shows only the current
+   boot.
+2. Power supply and powered hub (owner). Check: seven days without an
+   under-voltage or USB alert.
+3. Pin the existing decoder to serial `00000001` and turn names, ports and
+   secret names in the templates into variables, without changing the
+   rendered units otherwise. This must be rolled out before the second
+   stick is plugged in: readsb picks the first device when no serial is
+   given.
+4. Scripts: write a serial to a stick on the workstation; set a single
+   secret without replacing the others.
+5. Health check per chain.
+6. Components `ultrafeeder-rx2` and `piaware-rx2`, a second CI host with
+   both chains, and lint checks for unique serials, names, ports and
+   volumes.
+7. Plug in the second stick (owner), enable the second chain, add it to the
+   Home Assistant app.
+8. Compare the coverage of both receivers over several weeks.

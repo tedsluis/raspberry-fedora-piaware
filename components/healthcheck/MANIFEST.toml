@@ -1,11 +1,17 @@
 # Verifies the ADS-B stack after every Materia run and every 15 minutes, and
 # reports state changes to ntfy. The topic URL is an encrypted attribute.
 
+[Defaults]
+# Serials of the SDR sticks the host check expects, separated by spaces.
+# Empty in CI: there is no SDR.
+sdrSerials = "00000001"
+
 [[Services]]
 Service = "adsb-healthcheck.timer"
 Type = "unit"
 
-# Hourly: disk space, failed units, under-voltage, temperature, end of life.
+# Hourly: disk space, failed units, under-voltage, USB, SDR sticks,
+# temperature, end of life.
 [[Services]]
 Service = "adsb-hostcheck.timer"
 Type = "unit"
