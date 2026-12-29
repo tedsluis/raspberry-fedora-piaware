@@ -85,6 +85,10 @@ runs unattended. Phase 8, a second receiver, has started; see
   second receiver without replacing the existing ones.
 - Phase 8, step 5: the health check runs per receiver (`chains`) and
   reports each receiver under its own key.
+- 2026-12-29: the second stick is plugged in (serial `00001092`), next to
+  the first, directly in the Pi; the powered hub is not in use yet.
+- Phase 8, step 6: components `ultrafeeder-rx2` and `piaware-rx2`, CI host
+  `ci-dual`, and `ci/check-receivers.py`. Not enabled on the Pi yet.
 
 ## Next steps
 

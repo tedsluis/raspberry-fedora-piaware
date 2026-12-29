@@ -1,0 +1,30 @@
+# Test attributes for the CI host with two receivers. Not secret: fake
+# coordinates and dummy feeder ids.
+[components.ultrafeeder]
+latitude = "52.0000"
+longitude = "5.0000"
+sdrEnabled = false
+healthStartPeriod = "1m"
+networkInternal = true
+
+[components.piaware]
+feederId = "00000000-0000-0000-0000-000000000000"
+healthcheckEnabled = false
+
+[components.ultrafeeder-rx2]
+latitudeRx2 = "52.0001"
+longitudeRx2 = "5.0001"
+sdrEnabled = false
+healthStartPeriod = "1m"
+networkInternal = true
+
+[components.piaware-rx2]
+feederIdRx2 = "00000000-0000-0000-0000-000000000002"
+healthcheckEnabled = false
+
+[components.healthcheck]
+# Empty: CI never sends notifications.
+ntfyUrl = ""
+# Empty: CI has no SDR stick.
+sdrSerials = ""
+chains = "ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2"

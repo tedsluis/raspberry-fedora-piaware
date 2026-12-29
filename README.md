@@ -105,6 +105,7 @@ or offline, the only signal is FlightAware's notification.
 |------|------|-------|
 | ultrafeeder | readsb on the RTL2832U stick, tar1090 map on port 8080 | `components/ultrafeeder` |
 | piaware | feeds FlightAware, returns MLAT results, SkyAware on port 8081 | `components/piaware` |
+| ultrafeeder-rx2, piaware-rx2 | a second receiver on its own stick: map on port 8082, SkyAware on 8083, Beast outputs on 30015 and 31015 | `components/ultrafeeder-rx2`, `components/piaware-rx2` |
 | materia | Materia's own quadlet and timer | `components/materia` |
 | healthcheck | checks the stack after each rollout and every 15 minutes | `components/healthcheck` |
 | host baseline | users, ssh, firewall, updates, Materia bootstrap | `ansible/host.yml` |
@@ -112,13 +113,35 @@ or offline, the only signal is FlightAware's notification.
 Images are pinned as `tag@sha256:digest`. Versions change only through git;
 `podman auto-update` is disabled.
 
+### Two receivers
+
+A second SDR stick with its own antenna runs as a second, separate chain:
+its own ultrafeeder, piaware, feeder id, network and volumes. Nothing on the
+Pi combines the two. A map on another machine can read both Beast outputs
+and combine them there.
+
+The chains must stay separate because of MLAT. Beast timestamps count the
+sample clock of one stick, and an MLAT client that reads two sticks through
+one decoder gets two unrelated clocks. So every decoder reads exactly one
+stick, chosen by its serial, and every piaware reads exactly one decoder.
+Never point a feeder at a decoder that combines receivers.
+
+The second chain uses the same templates as the first; the files under
+`components/ultrafeeder-rx2` and `components/piaware-rx2` are copies that
+`ci/check-receivers.py` keeps identical. Everything that tells the receivers
+apart (names, ports, serial, secret names) is a default in their
+`MANIFEST.toml`. To switch the second receiver on or off, change the
+component list of the host in `MANIFEST.toml` and `chains` and `sdrSerials`
+in `components/healthcheck/MANIFEST.toml`; the lint job checks that they
+agree. Removing the components keeps the volumes with their history.
+
 ## Repository layout
 
 ```
 MANIFEST.toml          which host runs which Materia components
 components/            Materia components (quadlets, units, scripts)
 attributes/            sops-encrypted secrets for the Pi
-ci/                    integration test, test attributes, test host image
+ci/                    integration test, lint checks, test attributes, test host image
 ansible/               host baseline playbook
 scripts/               recovery card, secrets and SDR serial helpers
 .github/workflows/     CI
@@ -414,4 +437,7 @@ The previous image reference is in the reverted commit.
 a workstation with rootful Podman: a Fedora 45 systemd container deploys the
 repository with Materia using the CI attributes, without an SDR, with a
 dummy feeder id and without a route to the internet, and injects Beast
-frames into ultrafeeder.
+frames into ultrafeeder. `ci/run-integration.sh ci-dual` does the same
+with two receivers and then checks that the second has its own identity,
+that neither sees the data of the other, and that stopping the second
+leaves the first running.

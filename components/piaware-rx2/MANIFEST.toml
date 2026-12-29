@@ -1,0 +1,22 @@
+# FlightAware feeder of the second receiver, with a feeder id of its own.
+# Reads only ultrafeeder-rx2. The template is a copy of the one in ../piaware
+# and must stay identical to it (checked by ci/check-receivers.py).
+Secrets = ["feederIdRx2"]
+
+[Defaults]
+timezone = "Europe/Amsterdam"
+containerName = "piaware-rx2"
+networkName = "adsb-rx2"
+# The ultrafeeder this feeder reads from; one feeder reads exactly one decoder.
+beastHost = "ultrafeeder-rx2"
+# Name of the attribute that holds the feeder id
+feederIdSecret = "feederIdRx2"
+webPort = 8083
+# false in CI: the upstream healthcheck needs a live FlightAware connection
+healthcheckEnabled = true
+
+[[Services]]
+Service = "piaware-rx2.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 900
+RestartedBy = ["piaware-rx2.container"]

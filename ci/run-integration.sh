@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Start a Fedora 45 systemd container and run the integration test inside it.
 # Works on a GitHub arm64 runner and on a workstation (needs rootful podman).
+#
+# Usage: ci/run-integration.sh [ci|ci-dual]    ci-dual runs both receivers
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
+host="${1:-ci}"
 name=piaware-ci
 image=localhost/piaware-ci:latest
 
@@ -33,4 +36,5 @@ done
     exit 1
 }
 sudo podman exec "$name" systemd-run --wait --pipe --collect --quiet \
+    --setenv "CI_HOST=$host" \
     --unit integration-test /src/ci/integration-test.sh

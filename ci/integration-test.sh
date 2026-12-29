@@ -2,9 +2,19 @@
 # Runs inside the Fedora 45 test host. Deploys the repository with Materia
 # using the CI attributes (no SDR, isolated network, dummy feeder id) and
 # checks that the stack works.
+#
+# CI_HOST selects the Materia host: "ci" has one receiver, "ci-dual" has two.
+# The second receiver is tested after the first, by the same script, so that
+# the first is proven to work unchanged next to it.
 set -euo pipefail
 
 src=/src
+ci_host="${CI_HOST:-ci}"
+case "$ci_host" in
+    ci) attributes=ci/attributes ;;
+    ci-dual) attributes=ci/attributes-dual ;;
+    *) echo "unknown CI_HOST $ci_host" >&2; exit 1 ;;
+esac
 materia_image="$(sed -n 's/^Image=//p' "$src/components/materia/materia-update.container")"
 
 step() { printf '\n=== %s ===\n' "$*"; }
@@ -24,12 +34,12 @@ wait_for() {
 }
 
 materia() {
-    podman run --rm --network host --security-opt label=disable --hostname ci \
-        --env MATERIA_HOSTNAME=ci \
+    podman run --rm --network host --security-opt label=disable --hostname "$ci_host" \
+        --env MATERIA_HOSTNAME="$ci_host" \
         --env MATERIA_SOURCE__KIND=local \
         --env MATERIA_SOURCE__URL=file:///src \
         --env MATERIA_ATTRIBUTES=file \
-        --env MATERIA_FILE__BASE_DIR=ci/attributes \
+        --env MATERIA_FILE__BASE_DIR="$attributes" \
         --volume "$src":/src:ro \
         --volume /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
         --volume /run/podman/podman.sock:/run/podman/podman.sock \
@@ -286,6 +296,123 @@ cat /tmp/healthcheck.txt
 [[ "$(</var/lib/adsb-healthcheck/health.state)" == ok ]]
 [[ "$(</var/lib/adsb-healthcheck/health-ultrafeeder-none.state)" == fail ]]
 echo "ok: each receiver is checked and reported on its own"
+
+if [[ "$ci_host" == ci-dual ]]; then
+    step "second receiver: services"
+    grep -q -- '---ultrafeeder-rx2.service---' /tmp/quadlet-dryrun.txt
+    grep -q -- '---piaware-rx2.service---' /tmp/quadlet-dryrun.txt
+    wait_for "ultrafeeder-rx2.service is active" 600 systemctl is-active ultrafeeder-rx2.service
+    wait_for "piaware-rx2.service is active" 600 systemctl is-active piaware-rx2.service
+    wait_for "readsb of the second receiver writes aircraft.json" 300 \
+        podman exec ultrafeeder-rx2 test -s /run/readsb/aircraft.json
+    wait_for "piaware-rx2 is connected to the ultrafeeder-rx2 Beast output" 300 \
+        bash -c 'podman logs piaware-rx2 2>&1 | grep -q "connected to a Beast-style receiver"'
+
+    # Every receiver has its own network, volumes, ports and feeder id.
+    step "second receiver: own identity"
+    [[ "$(podman inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' ultrafeeder-rx2)" == adsb-rx2 ]]
+    [[ "$(podman inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' piaware-rx2)" == adsb-rx2 ]]
+    [[ "$(podman inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' ultrafeeder)" == adsb ]]
+    podman volume exists ultrafeeder-rx2-globe-history
+    podman volume exists ultrafeeder-rx2-graphs1090
+    for unit in ultrafeeder-rx2 piaware-rx2; do
+        published="$(sed -n "/^---$unit.service---\$/,/^---.*\\.service---\$/p" /tmp/quadlet-dryrun.txt \
+            | grep -o -- '--publish [0-9:]*' | sort | tr '\n' ' ')"
+        echo "$unit publishes: $published"
+        case "$unit" in
+            ultrafeeder-rx2) want="--publish 30015:30005 --publish 31015:31005 --publish 8082:80 " ;;
+            piaware-rx2) want="--publish 8083:8080 " ;;
+        esac
+        [[ "$published" == "$want" ]] || { echo "FAILED: unexpected published ports" >&2; exit 1; }
+    done
+    podman exec piaware-rx2 printenv BEASTHOST MLAT_RESULTS_BEASTHOST | sort -u | grep -q -x ultrafeeder-rx2
+    podman exec piaware printenv BEASTHOST MLAT_RESULTS_BEASTHOST | sort -u | grep -q -x ultrafeeder
+    # The values are dummies; they are compared, never printed.
+    [[ -n "$(podman exec piaware-rx2 printenv FEEDER_ID)" ]]
+    [[ "$(podman exec piaware printenv FEEDER_ID)" != "$(podman exec piaware-rx2 printenv FEEDER_ID)" ]]
+    [[ "$(podman exec ultrafeeder printenv READSB_LAT)" != "$(podman exec ultrafeeder-rx2 printenv READSB_LAT)" ]]
+    echo "ok: the second receiver has its own network, volumes, ports, position and feeder id"
+
+    # A feeder must never see the other receiver: its MLAT client would get
+    # two unrelated sample clocks. The name of the other decoder does not
+    # resolve, and data given to one decoder does not show up in the other.
+    step "second receiver: the chains are separate"
+    podman exec piaware-rx2 timeout 10 bash -c 'exec 3<>/dev/tcp/ultrafeeder-rx2/30005'
+    if podman exec piaware-rx2 timeout 10 bash -c 'exec 3<>/dev/tcp/ultrafeeder/30005' 2>/dev/null; then
+        echo "FAILED: piaware-rx2 can reach the first ultrafeeder by name" >&2
+        exit 1
+    fi
+    if podman exec piaware timeout 10 bash -c 'exec 3<>/dev/tcp/ultrafeeder-rx2/30005' 2>/dev/null; then
+        echo "FAILED: piaware can reach the second ultrafeeder by name" >&2
+        exit 1
+    fi
+    messages_of() { podman exec "$1" jq -r .messages /run/readsb/aircraft.json; }
+    rx2_ip="$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' ultrafeeder-rx2)"
+    # An injector of an earlier step may still be sending: stop it and wait
+    # until the counter of the first receiver stands still.
+    pkill -f beast-inject.py || true
+    quiet() {
+        local first
+        first="$(messages_of ultrafeeder)"
+        sleep 5
+        [[ "$(messages_of ultrafeeder)" == "$first" ]]
+    }
+    wait_for "the first receiver is quiet" 60 quiet
+    rx1_before="$(messages_of ultrafeeder)" rx2_before="$(messages_of ultrafeeder-rx2)"
+    python3 "$src/ci/beast-inject.py" "$rx2_ip" 30004 20
+    sleep 3
+    rx1_after="$(messages_of ultrafeeder)" rx2_after="$(messages_of ultrafeeder-rx2)"
+    echo "messages after feeding the second receiver: first $rx1_before -> $rx1_after, second $rx2_before -> $rx2_after"
+    ((rx2_after > rx2_before)) || { echo "FAILED: the second receiver did not count the frames" >&2; exit 1; }
+    ((rx1_after == rx1_before)) || { echo "FAILED: the first receiver counted frames of the second" >&2; exit 1; }
+    rx2_before="$rx2_after"
+    python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 20
+    sleep 3
+    rx1_after2="$(messages_of ultrafeeder)" rx2_after="$(messages_of ultrafeeder-rx2)"
+    ((rx1_after2 > rx1_after)) || { echo "FAILED: the first receiver did not count the frames" >&2; exit 1; }
+    ((rx2_after == rx2_before)) || { echo "FAILED: the second receiver counted frames of the first" >&2; exit 1; }
+    echo "ok: neither receiver sees the data of the other"
+
+    step "second receiver: health check"
+    rx2_healthy() {
+        [[ "$(podman inspect --format '{{.State.Health.Status}}' ultrafeeder-rx2)" == healthy ]]
+    }
+    wait_for "ultrafeeder-rx2 is healthy" 300 rx2_healthy
+    systemctl show -p Environment --value adsb-healthcheck.service |
+        grep -q 'ADSB_CHAINS=ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2'
+    (for _ in $(seq 1 24); do
+        python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 20 >/dev/null 2>&1 || true
+        python3 "$src/ci/beast-inject.py" "$rx2_ip" 30004 20 >/dev/null 2>&1 || true
+        sleep 5
+    done) &
+    injector=$!
+    status=0
+    NTFY_URL="" RETRY_SECONDS=0 ADSB_CHAINS="ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2" \
+        /usr/local/bin/adsb-healthcheck.sh >/tmp/healthcheck.txt 2>&1 || status=$?
+    kill "$injector" 2>/dev/null || true
+    cat /tmp/healthcheck.txt
+    [[ "$status" -eq 1 ]] || { echo "FAILED: expected exit status 1, got $status" >&2; exit 1; }
+    [[ "$(grep -c '^ok: ' /tmp/healthcheck.txt)" -eq 8 ]] || { echo "FAILED: expected eight passing checks" >&2; exit 1; }
+    grep -q '^FAILED: piaware-rx2 is connected to FlightAware and feeding$' /tmp/healthcheck.txt
+    [[ "$(</var/lib/adsb-healthcheck/health-ultrafeeder-rx2.state)" == fail ]]
+    echo "ok: the health check covers both receivers"
+
+    # Stopping the second receiver must leave the first alone.
+    step "second receiver: stopping it leaves the first running"
+    started="$(systemctl show -p ActiveEnterTimestampMonotonic --value ultrafeeder.service)"
+    feeder_started="$(systemctl show -p ActiveEnterTimestampMonotonic --value piaware.service)"
+    systemctl stop piaware-rx2.service ultrafeeder-rx2.service
+    sleep 5
+    systemctl is-active ultrafeeder.service piaware.service >/dev/null
+    [[ "$(systemctl show -p ActiveEnterTimestampMonotonic --value ultrafeeder.service)" == "$started" ]]
+    [[ "$(systemctl show -p ActiveEnterTimestampMonotonic --value piaware.service)" == "$feeder_started" ]]
+    before="$(messages)"
+    python3 "$src/ci/beast-inject.py" "$ultrafeeder_ip" 30004 20
+    sleep 3
+    (($(messages) > before)) || { echo "FAILED: the first receiver stopped counting" >&2; exit 1; }
+    systemctl start ultrafeeder-rx2.service piaware-rx2.service
+    echo "ok: the first receiver keeps running without the second"
+fi
 
 step "result"
 podman ps

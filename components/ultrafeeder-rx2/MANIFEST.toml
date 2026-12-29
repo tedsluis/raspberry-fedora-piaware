@@ -1,0 +1,30 @@
+# Second receiver: readsb + tar1090 on the second SDR stick, with its own
+# network and volumes. The templates are copies of those in ../ultrafeeder
+# and must stay identical to them (checked by ci/check-receivers.py).
+Secrets = ["latitudeRx2", "longitudeRx2"]
+
+[Defaults]
+timezone = "Europe/Amsterdam"
+containerName = "ultrafeeder-rx2"
+networkName = "adsb-rx2"
+# Names of the attributes that hold the position of this receiver's antenna
+latitudeSecret = "latitudeRx2"
+longitudeSecret = "longitudeRx2"
+webPort = 8082
+# Beast output of readsb and of mlathub, for a map on another machine
+beastPort = 30015
+mlatResultsPort = 31015
+# false in CI: no SDR, Beast data is injected on port 30004 instead
+sdrEnabled = true
+# Serial of the stick of this receiver, all eight digits: readsb reads a short
+# number as a device index. The host check expects it too (sdrSerials).
+sdrSerial = "00001092"
+healthStartPeriod = "10m"
+# true in CI: isolates the containers from the internet
+networkInternal = false
+
+[[Services]]
+Service = "ultrafeeder-rx2.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 900
+RestartedBy = ["ultrafeeder-rx2.container", "adsb-rx2.network"]
