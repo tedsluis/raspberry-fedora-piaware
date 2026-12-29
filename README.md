@@ -84,7 +84,7 @@ flowchart TB
   M -->|"exit 1 or timeout (45 min)"| F["materia-failed"]
   T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks, each retried 10 min"]
   OK --> H
-  T3["adsb-hostcheck.timer<br/>hourly"] --> HO["adsb-hostcheck.sh<br/>disk, failed units, voltage,<br/>temperature, Fedora end of life"]
+  T3["adsb-hostcheck.timer<br/>hourly"] --> HO["adsb-hostcheck.sh<br/>disk, failed units, voltage, USB,<br/>SDR sticks, temperature,<br/>Fedora end of life"]
   H --> N["adsb-notify.sh<br/>on state change, daily reminder"]
   HO --> N
   F --> N
@@ -310,9 +310,11 @@ as in step 3.
 Alerts go to ntfy when a check starts failing, once a day while it keeps
 failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and
 can take up to 75 minutes to report a dead feed; `adsb-hostcheck` runs
-hourly and covers disk space, failed units, under-voltage, temperature and
-the end of life of the Fedora release. Nothing alerts when the Pi itself is
-down.
+hourly and covers disk space, failed units, under-voltage, USB disconnects
+and resets, the presence of every SDR stick, temperature and the end of life
+of the Fedora release. Under-voltage and USB trouble are counted in the
+kernel log of the last 24 hours, so such an alert clears only after a full
+day without a new event. Nothing alerts when the Pi itself is down.
 
 A changed secret reaches a container only when it restarts: after
 `scripts/set-secrets.sh`, run
@@ -330,6 +332,9 @@ between 01:00 and 03:00, so that a rollout is finished before that.
 | "readsb message counter" in that alert | Is the SDR stick still there: `lsusb` | Replug the stick; readsb retries by itself |
 | Materia rollout failed | `journalctl -u materia-update -n 50` | Often GitHub or the registry was unreachable and the next run succeeds; after a bad change see "Rolling back" |
 | Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |
+| "under-voltage events" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep -i voltage` | Use the official 5.1 V 3 A power supply and its cable; put the SDR sticks on a powered USB hub |
+| "disconnects or resets" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep 'usb '` | Expected for a day after replugging something; otherwise check the cable, the hub and the power supply |
+| "no stick with serial" or "sticks with serial" in that alert | `grep . /sys/bus/usb/devices/*/serial` | Replug the stick; two sticks with the same serial need a new serial on one of them (`rtl_eeprom`). The expected serials are `sdrSerials` in `components/healthcheck/MANIFEST.toml` |
 | FlightAware: no data | Is the Pi reachable over ssh | Power, network, or the SSD |
 
 ### Upgrading Fedora

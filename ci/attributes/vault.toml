@@ -13,3 +13,5 @@ healthcheckEnabled = false
 [components.healthcheck]
 # Empty: CI never sends notifications.
 ntfyUrl = ""
+# Empty: CI has no SDR stick.
+sdrSerials = ""
