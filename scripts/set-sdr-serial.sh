@@ -134,20 +134,22 @@ write)
     ;;
 esac
 
-# The stick reads its EEPROM only when it is plugged in.
+# The stick reads its EEPROM only when it is plugged in. A replug gives it a
+# new device number, also when it comes back on the same port.
+old_device="$(<"$stick/busnum")-$(<"$stick/devnum")"
 echo
-echo "Unplug the stick and plug it in again now (waiting up to two minutes)."
-for _ in $(seq 1 60); do
-    [[ -e "$stick" ]] || break
-    sleep 2
-done
-[[ ! -e "$stick" ]] || die "the stick was not unplugged; replug it and check the serial with: grep . $usb/*/serial"
-for _ in $(seq 1 60); do
+echo "Unplug the stick and plug it in again now (waiting up to five minutes)."
+replugged=false
+for _ in $(seq 1 300); do
     mapfile -t sticks < <(find_sticks)
-    ((${#sticks[@]} == 1)) && break
-    sleep 2
+    if ((${#sticks[@]} == 1)) && [[ -r "${sticks[0]}/devnum" ]] &&
+        [[ "$(<"${sticks[0]}/busnum")-$(<"${sticks[0]}/devnum")" != "$old_device" ]]; then
+        replugged=true
+        break
+    fi
+    sleep 1
 done
-((${#sticks[@]} == 1)) || die "the stick did not come back; check the serial with: grep . $usb/*/serial"
+[[ "$replugged" == true ]] || die "no replug seen; replug the stick and check the serial with: grep . $usb/*/serial"
 sleep 1
 serial="$(cat "${sticks[0]}/serial" 2>/dev/null || echo none)"
 echo "The stick now has serial $serial."

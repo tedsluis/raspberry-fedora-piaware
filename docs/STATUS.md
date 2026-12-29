@@ -73,9 +73,10 @@ runs unattended. Phase 8, a second receiver, has started; see
 - 2026-12-29: the owner replaced the power supply with the official 3 A
   one. The first cold start with it did not boot (red LED on, green off);
   the second did. No under-voltage message since.
-- The second stick is a generic RTL2838UHIDIR with an R820T tuner and the
-  same factory serial `00000001` as the first. `scripts/set-sdr-serial.sh`
-  gives it its own serial on the workstation.
+- The second stick is a generic RTL2838UHIDIR with an R820T tuner and had the
+  same factory serial `00000001` as the first. The owner gave it serial
+  `00001092` on the workstation with `scripts/set-sdr-serial.sh`. It must
+  stay out of the Pi until the existing decoder is pinned to `00000001`.
 
 ## Next steps
 
