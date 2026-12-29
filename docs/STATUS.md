@@ -81,6 +81,8 @@ runs unattended. Phase 8, a second receiver, has started; see
   (`READSB_RTLSDR_DEVICE`); container, network and secret names in the
   ultrafeeder and piaware templates are variables with the present values
   as defaults.
+- Phase 8, step 4: `scripts/set-secrets.sh rx2` adds the secrets of the
+  second receiver without replacing the existing ones.
 
 ## Next steps
 

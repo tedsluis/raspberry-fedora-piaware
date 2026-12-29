@@ -146,6 +146,10 @@ PI_HOST=<address> scripts/set-secrets.sh
 and commit the resulting file. CI never sees these secrets; it uses
 `ci/attributes/vault.toml` with fake values.
 
+`scripts/set-secrets.sh rx2` adds the secrets of a second receiver (the
+position of its antenna and a feeder id of its own) and leaves the existing
+values untouched.
+
 ## What you need
 
 - Raspberry Pi 4B, a power supply that can feed it and the SSD, a wired
