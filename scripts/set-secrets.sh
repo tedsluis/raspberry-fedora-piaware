@@ -10,6 +10,8 @@
 #   PI_HOST=<address> scripts/set-secrets.sh rx2    adds the secrets of the
 #                                                   second receiver and leaves
 #                                                   the others as they are
+#   scripts/set-secrets.sh feeder-id                gives the first receiver
+#                                                   another feeder id
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -81,7 +83,27 @@ if [[ "${1:-}" == rx2 ]]; then
     echo "Secrets of the second receiver added to ${vault#"$repo"/}. Commit and push that file."
     exit 0
 fi
-[[ -z "${1:-}" ]] || { echo "Unknown argument $1; use no argument or rx2." >&2; exit 1; }
+# Another feeder id for the first receiver, for example to continue an older
+# site at FlightAware. The site of the present id stops receiving data.
+if [[ "${1:-}" == feeder-id ]]; then
+    [[ -f "$vault" ]] || { echo "Run this script without arguments first." >&2; exit 1; }
+    cd "$repo"
+    read -r -p "Feeder id for the first receiver: " feeder_id
+    if ! [[ "$feeder_id" =~ $uuid ]]; then
+        echo "The feeder id does not look like a UUID." >&2
+        exit 1
+    fi
+    other="$("$sops" decrypt --extract '["components"]["piaware-rx2"]["feederIdRx2"]' "$vault" 2>/dev/null || true)"
+    if [[ "$feeder_id" == "$other" ]]; then
+        echo "That is the feeder id of the second receiver; each receiver needs its own." >&2
+        exit 1
+    fi
+    set_value piaware feederId "$feeder_id"
+    echo "Feeder id of the first receiver changed in ${vault#"$repo"/}. Commit and push that file,"
+    echo "wait for the rollout, then run on the Pi: sudo systemctl restart piaware"
+    exit 0
+fi
+[[ -z "${1:-}" ]] || { echo "Unknown argument $1; use no argument, rx2 or feeder-id." >&2; exit 1; }
 
 read -r -p "Latitude  (decimal degrees, e.g. 52.12345): " latitude
 read -r -p "Longitude (decimal degrees, e.g. 5.12345):  " longitude

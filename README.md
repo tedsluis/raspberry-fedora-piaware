@@ -171,7 +171,9 @@ and commit the resulting file. CI never sees these secrets; it uses
 
 `scripts/set-secrets.sh rx2` adds the secrets of a second receiver (the
 position of its antenna and a feeder id of its own) and leaves the existing
-values untouched.
+values untouched. `scripts/set-secrets.sh feeder-id` gives the first receiver
+another feeder id, for example to continue an older site at FlightAware.
+Never use one feeder id on two receivers at the same time.
 
 ## What you need
 
