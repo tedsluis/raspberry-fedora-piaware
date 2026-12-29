@@ -4,7 +4,12 @@
 # Run this yourself in a terminal. Nothing secret is written to disk in clear
 # text; the values only pass through memory and the encrypted vault.
 #
-# Usage: PI_HOST=<address> scripts/set-secrets.sh
+# Usage:
+#   PI_HOST=<address> scripts/set-secrets.sh        all secrets of the first
+#                                                   receiver; replaces the file
+#   PI_HOST=<address> scripts/set-secrets.sh rx2    adds the secrets of the
+#                                                   second receiver and leaves
+#                                                   the others as they are
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,16 +21,13 @@ pi_user="${PI_USER:-tedsluis}"
 
 command -v "$sops" >/dev/null || { echo "sops not found at $sops" >&2; exit 1; }
 
-read -r -p "Latitude  (decimal degrees, e.g. 52.12345): " latitude
-read -r -p "Longitude (decimal degrees, e.g. 5.12345):  " longitude
 number='^-?[0-9]{1,3}\.[0-9]+$'
-if ! [[ "$latitude" =~ $number && "$longitude" =~ $number ]]; then
-    echo "Latitude and longitude must be decimal numbers." >&2
-    exit 1
-fi
+uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
-read -r -p "Existing FlightAware feeder id (leave empty to request a new one): " feeder_id
-if [[ -z "$feeder_id" ]]; then
+# Sets $feeder_id: an id the owner enters, or a new one from FlightAware.
+ask_feeder_id() {
+    read -r -p "Existing FlightAware feeder id (leave empty to request a new one): " feeder_id
+    [[ -z "$feeder_id" ]] || return 0
     image="$(sed -n 's/^Image=//p' "$piaware_unit")"
     echo "Requesting a new feeder id from FlightAware via the Pi (about 60 seconds)..."
     # shellcheck disable=SC2029  # the image reference is expanded locally on purpose
@@ -40,8 +42,55 @@ if [[ -z "$feeder_id" ]]; then
     echo "New feeder id obtained. Claim it with your FlightAware account:"
     echo "  https://flightaware.com/adsb/piaware/claim/$feeder_id"
     echo
+}
+
+# Store one value in the encrypted file without touching the other values.
+# The value goes through stdin, so it never shows up in a process list.
+set_value() {
+    local component="$1" name="$2" value="$3"
+    printf '"%s"' "$value" |
+        "$sops" set --value-stdin "$vault" "[\"components\"][\"$component\"][\"$name\"]"
+}
+
+# The second receiver: its own antenna position and its own feeder id.
+if [[ "${1:-}" == rx2 ]]; then
+    [[ -f "$vault" ]] || { echo "Run this script without arguments first." >&2; exit 1; }
+    cd "$repo"
+    echo "Position of the antenna of the second receiver."
+    read -r -p "Latitude  (leave empty to copy the first receiver): " latitude
+    read -r -p "Longitude (leave empty to copy the first receiver): " longitude
+    [[ -n "$latitude" ]] || latitude="$("$sops" decrypt --extract '["components"]["ultrafeeder"]["latitude"]' "$vault")"
+    [[ -n "$longitude" ]] || longitude="$("$sops" decrypt --extract '["components"]["ultrafeeder"]["longitude"]' "$vault")"
+    if ! [[ "$latitude" =~ $number && "$longitude" =~ $number ]]; then
+        echo "Latitude and longitude must be decimal numbers." >&2
+        exit 1
+    fi
+    echo "The second receiver needs a feeder id of its own, never the id of the first."
+    ask_feeder_id
+    if ! [[ "$feeder_id" =~ $uuid ]]; then
+        echo "The feeder id does not look like a UUID." >&2
+        exit 1
+    fi
+    if [[ "$feeder_id" == "$("$sops" decrypt --extract '["components"]["piaware"]["feederId"]' "$vault")" ]]; then
+        echo "That is the feeder id of the first receiver; each receiver needs its own." >&2
+        exit 1
+    fi
+    set_value ultrafeeder-rx2 latitudeRx2 "$latitude"
+    set_value ultrafeeder-rx2 longitudeRx2 "$longitude"
+    set_value piaware-rx2 feederIdRx2 "$feeder_id"
+    echo "Secrets of the second receiver added to ${vault#"$repo"/}. Commit and push that file."
+    exit 0
 fi
-uuid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+[[ -z "${1:-}" ]] || { echo "Unknown argument $1; use no argument or rx2." >&2; exit 1; }
+
+read -r -p "Latitude  (decimal degrees, e.g. 52.12345): " latitude
+read -r -p "Longitude (decimal degrees, e.g. 5.12345):  " longitude
+if ! [[ "$latitude" =~ $number && "$longitude" =~ $number ]]; then
+    echo "Latitude and longitude must be decimal numbers." >&2
+    exit 1
+fi
+
+ask_feeder_id
 if ! [[ "$feeder_id" =~ $uuid ]]; then
     echo "The feeder id does not look like a UUID." >&2
     exit 1
