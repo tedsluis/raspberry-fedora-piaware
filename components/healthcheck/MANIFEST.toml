@@ -2,6 +2,9 @@
 # reports state changes to ntfy. The topic URL is an encrypted attribute.
 
 [Defaults]
+# The receivers the health check watches: "<ultrafeeder>:<piaware>",
+# separated by spaces.
+chains = "ultrafeeder:piaware"
 # Serials of the SDR sticks the host check expects, separated by spaces.
 # Empty in CI: there is no SDR.
 sdrSerials = "00000001"

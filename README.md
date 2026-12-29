@@ -82,7 +82,7 @@ flowchart TB
   T1["materia-update.timer<br/>every 15 min"] --> M["materia update"]
   M -->|exit 0| OK["materia-ok + adsb-healthcheck"]
   M -->|"exit 1 or timeout (45 min)"| F["materia-failed"]
-  T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks, each retried 10 min"]
+  T2["adsb-healthcheck.timer<br/>every 15 min"] --> H["adsb-healthcheck.sh<br/>5 checks per receiver,<br/>each retried 10 min"]
   OK --> H
   T3["adsb-hostcheck.timer<br/>hourly"] --> HO["adsb-hostcheck.sh<br/>disk, failed units, voltage, USB,<br/>SDR sticks, temperature,<br/>Fedora end of life"]
   H --> N["adsb-notify.sh<br/>on state change, daily reminder"]
