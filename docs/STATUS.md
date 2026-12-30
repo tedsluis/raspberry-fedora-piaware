@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Current phase
 
@@ -8,6 +8,8 @@ Phases 0 to 7 are complete and every acceptance check has passed. The system
 runs unattended. Phase 8, a second receiver, is built and running since
 2026-12-29: two receivers feed FlightAware, each with MLAT. What remains is
 watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
+Phase 9, replacing both receivers, is decided and the hardware is ordered;
+nothing is prepared or built until it has arrived.
 
 ## Acceptance checklist
 
@@ -125,8 +127,11 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
 3. Phase 8: record the coverage for some weeks with
    `scripts/coverage-compare.py` on the workstation and decide what the
    passive antenna adds.
-4. Optional hardening, to be decided by the owner: disable root ssh login.
-5. Optional, from the architecture study: a script that removes a receiver
+4. Phase 9: when the Pro Stick Plus and the Airspy Mini have arrived,
+   prepare and build as described in `docs/PLAN.md`, chain 1 first. Not
+   before (owner, 2026-12-30).
+5. Optional hardening, to be decided by the owner: disable root ssh login.
+6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
 
@@ -142,9 +147,17 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
   under-voltage messages of the old power supply are then older than 24
   hours). If it still fails, there is new under-voltage: place the powered
   hub.
-- Decide on the optional items under next steps 4 and 5.
+- Tell when the new receivers have arrived (phase 9), and have two SMA
+  connections and the powered hub at hand.
+- Decide on the optional items under next steps 5 and 6.
 
 ## Decisions by the owner
+
+- Receivers (decided 2026-12-30): both generic sticks are replaced, chain 1
+  (passive antenna) by a FlightAware Pro Stick Plus and chain 2 (active
+  antenna) by an Airspy Mini. The antennas stay. The reasons, the baseline
+  and the consequences for the code are in `docs/PLAN.md`, phase 9.
+  Preparing and building start only when the receivers have arrived.
 
 - Firewall: accepted that Podman publishes ports 8080 and 8081 outside the
   firewalld zone, so they are reachable from any source that can route to

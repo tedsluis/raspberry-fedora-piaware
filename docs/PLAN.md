@@ -273,3 +273,108 @@ How it was built, where that differs from what one would expect:
   receivers, so that the required check keeps its name.
 - readsb gets the full eight-digit serial; it reads a short number as a
   device index.
+
+## Phase 9: replace both receivers
+
+Decided by the owner on 2026-12-30. Both receivers are ordered. Nothing is
+prepared or built before they have arrived (owner, 2026-12-30).
+
+| Chain | Antenna | Stick until now | New receiver |
+|---|---|---|---|
+| 1 | passive Jetvision Diapason | generic RTL2832U/R820T2 | FlightAware Pro Stick Plus |
+| 2 | active Jetvision Active Diapason, external 5 V bias tee | generic RTL2832U/R820T2 | Airspy Mini |
+
+The antennas stay as they are. The goal is better reception per chain and a
+better combined map, without losing the feeds, MLAT, monitoring or stability.
+No improvement is promised: both choices are hypotheses that the coverage
+measurement must confirm.
+
+Why these receivers:
+
+- Chain 1, Pro Stick Plus. The passive antenna has no amplifier and about
+  3 m of cable. The stick adds an amplifier (19 dB, noise figure 0.4 dB), a
+  1090 MHz filter and a 0.5 ppm oscillator, and stays an RTL-SDR, so readsb
+  reads it as it is. Limits: the amplifier sits after the cable, so the
+  cable loss still counts, and the filter sits after the amplifier, so a
+  very strong out-of-band signal can still overload it.
+- Chain 2, Airspy Mini. The antenna already has a 21 dB amplifier, so more
+  gain at the receiver does not help; the Pro Stick Plus would be overloaded
+  there. The Airspy offers what an RTL stick cannot: a 12 bit converter and
+  12 MSPS, for weak signals next to strong ones and for overlapping
+  messages in busy airspace, and a 0.5 ppm oscillator. The RTL-SDR Blog V3
+  was considered for this chain and rejected: it would only make the clock
+  more stable.
+- Oscillators. Both generic sticks are about 35 ppm off, and the MLAT
+  clients report "clock unstable" a few times a day. NTP, the network and
+  CPU load were ruled out on 2026-12-30; the night reports fit low traffic,
+  two daytime reports are unexplained. Better oscillators may help; that is
+  not proven.
+
+Baseline of 2026-12-30, three hours of daytime with
+`scripts/coverage-compare.py` (shares are of what both receivers heard
+together, not of all traffic):
+
+| | Chain 1 (passive) | Chain 2 (active) |
+|---|---|---|
+| Position slots received | 44.9 % | 99.8 % |
+| Position slots only this chain | 0.2 % | 55.1 % |
+| Furthest position | 262 km | 395 km |
+| Share at 100 to 200 km | 46.6 % | 99.9 % |
+| Share at 200 to 300 km | 3.2 % | 100 % |
+| Share below 3000 ft | 23.8 % | 95.9 % |
+
+Chain 2 decides the map today. A better chain 1 may therefore add mostly
+overlap; low traffic is where both chains miss most, and that depends on
+the antenna position more than on the receiver.
+
+What the code needs, found by reading it on 2026-12-30 (nothing built):
+
+- Chain 1: only the serial. Either the new stick gets serial `00000001`
+  (no change), or it keeps its own and `sdrSerial`, `sdrSerials` and the
+  serials in `ci/integration-test.sh` change. `scripts/set-sdr-serial.sh`
+  is not tested with this stick.
+- Chain 2: readsb cannot read an Airspy. A new component runs
+  `ghcr.io/sdr-enthusiasts/airspy_adsb` (pinned by digest, the USB bus
+  mounted, serial of the Airspy, 12 MSPS, bit packing, bias tee not set)
+  and offers Beast on port 30005 inside the network of the chain. The
+  ultrafeeder of the chain runs net-only and reads it
+  (`adsb,<host>,30005,beast_in`, `ENABLE_AIRSPY`, `URL_AIRSPY`). piaware
+  and the feeder id stay.
+- The ultrafeeder templates of both chains must stay identical
+  (`ci/check-receivers.py`), so the Airspy variant becomes a branch in the
+  shared template, chosen by a default in the manifest.
+- `ci/check-receivers.py` expects an eight-digit `sdrSerial` for every
+  ultrafeeder and does not know the new kind of component.
+- The host check compares the `serial` file in sysfs with the expected
+  serial; how an Airspy shows up there must be read from the real device.
+- The health check still works through the readsb message counter; a check
+  that the Airspy service is active makes the alert more precise.
+- CI has no stick: the CI host does not run the Airspy component, and the
+  net-only branch needs a test with a stand-in Beast source.
+- No new firewall rules, no change to the DVB blacklist or SELinux.
+
+To verify on the hardware before relying on it:
+
+- that readsb passes the Airspy timestamps on to piaware unchanged, so MLAT
+  keeps working (otherwise piaware reads the Airspy container directly);
+- lost samples, per-core CPU load and temperature with both receivers and
+  the SSD on the one USB controller (calculated USB load about 23 MB/s on
+  the shared USB 2 bus; 20 MSPS is not planned);
+- the current the receivers draw. The Pi gives 1.2 A to all USB ports
+  together, whatever the power supply; the Pro Stick Plus takes 300 mA and
+  the Airspy is not specified. Have the powered hub at hand.
+- the antenna connectors: both receivers have SMA. The external bias tee
+  keeps feeding the active antenna; never two DC supplies on one cable.
+
+Order, once the receivers are there:
+
+1. Keep recording the coverage with the current sticks until then, for a
+   baseline of days instead of hours.
+2. Replace the stick of chain 1; chain 2 is the reference. Compare over
+   comparable hours.
+3. Build and test the Airspy variant in CI with the chain still on the RTL
+   stick, then replace the stick of chain 2 and switch the manifest; chain
+   1 is the reference. Going back is the same switch reversed.
+4. Per step: 24 to 48 hours for stability (under-voltage, USB, lost
+   samples, MLAT), about a week for coverage. Message counts of readsb and
+   airspy_adsb are not comparable; position slots are.
