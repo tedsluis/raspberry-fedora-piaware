@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 ## Current phase
 
@@ -110,6 +110,11 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
   with all four containers healthy, each decoder on its own stick, both
   feeders connected to FlightAware with a running MLAT client, no dropped
   samples and no under-voltage message.
+- 2026-12-31: component `fan` added: PWM control of the case fan on GPIO 18
+  with image `ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.0.0`. Tested
+  beforehand on the Pi with temporary containers (clean stop, kill,
+  unreadable temperature, hardened container); the measurements are in the
+  fan repository under `docs/measurements.md`.
 
 ## Next steps
 
@@ -129,6 +134,8 @@ watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
 5. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
+6. Fan control: reboot test (what the fan does before the service starts),
+   a load test at a moment the owner chooses, and a 24-hour run.
 
 ## Waiting for the owner
 
