@@ -117,6 +117,15 @@ nothing is prepared or built until it has arrived.
   beforehand on the Pi with temporary containers (clean stop, kill,
   unreadable temperature, hardened container); the measurements are in the
   fan repository under `docs/measurements.md`.
+- 2026-12-31, fan control on the Pi after the rollout by Materia: a killed
+  container was restarted by systemd within 14 seconds; `systemctl stop`
+  took 0.7 seconds and left the fan at full speed. Reboot test: the service
+  was active 20 seconds after the kernel started, all four ADS-B containers
+  healthy. What the fan does in those first 20 seconds was not measured; it
+  has no visible effect on the temperature. Load test, ten minutes with
+  four busy cores: 65 to 66 degrees with the fan at full speed, peak 66.7,
+  back at 40 degrees three minutes later. No SELinux denials, no failed
+  units.
 
 ## Next steps
 
@@ -139,8 +148,8 @@ nothing is prepared or built until it has arrived.
 6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
-7. Fan control: reboot test (what the fan does before the service starts),
-   a load test at a moment the owner chooses, and a 24-hour run.
+7. Fan control: collect the result of the 24-hour run that started on
+   2026-12-31 at 04:45 (restarts, journal, CPU use of the container).
 
 ## Waiting for the owner
 
