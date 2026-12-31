@@ -378,3 +378,27 @@ Order, once the receivers are there:
 4. Per step: 24 to 48 hours for stability (under-voltage, USB, lost
    samples, MLAT), about a week for coverage. Message counts of readsb and
    airspy_adsb are not comparable; position slots are.
+
+## Fan control
+
+Not a phase of the original brief. The case fan (official Raspberry Pi 4
+Case Fan, three leads on pins 4, 6 and 12) is controlled by the component
+`fan`: one container that reads the CPU temperature and drives GPIO 18 with
+software PWM. Script, image, tests and measurements live in
+`tedsluis/raspberry-pi-pwm-fan-control`; this repository only pins the image
+and sets the options.
+
+- Only the Pi runs the component. The CI hosts have no GPIO, so CI checks
+  the syntax of the files and nothing else, and Renovate does not automerge
+  updates of this image.
+- The container gets `/dev/gpiochip0` and nothing else: no network, no
+  capabilities, a read-only root filesystem. SELinux allows the device
+  through the boolean `container_use_devices`, which the playbook already
+  sets for the SDR sticks.
+- Fail safe: the script claims the line with the internal pull-up. When the
+  container stops, crashes or is killed, the line is released and the fan
+  runs at full speed. The pull-up is lost at a reboot; what the fan does
+  between power-on and the start of the service is recorded in
+  `docs/STATUS.md`.
+- No device-tree overlay and no change to `config.txt`.
+- The host check already alerts on failed units and on 80 degrees.
