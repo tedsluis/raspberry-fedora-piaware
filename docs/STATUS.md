@@ -113,7 +113,8 @@ nothing is prepared or built until it has arrived.
   feeders connected to FlightAware with a running MLAT client, no dropped
   samples and no under-voltage message.
 - 2026-12-31: component `fan` added: PWM control of the case fan on GPIO 18
-  with image `ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.0.0`. Tested
+  with image `ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.0.0` (2.0.1
+  since the same day: a log line for the first reading). Tested
   beforehand on the Pi with temporary containers (clean stop, kill,
   unreadable temperature, hardened container); the measurements are in the
   fan repository under `docs/measurements.md`.
