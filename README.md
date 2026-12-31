@@ -112,6 +112,7 @@ or offline, the only signal is FlightAware's notification.
 | ultrafeeder | readsb on the RTL2832U stick, tar1090 map on port 8080 | `components/ultrafeeder` |
 | piaware | feeds FlightAware, returns MLAT results, SkyAware on port 8081 | `components/piaware` |
 | ultrafeeder-rx2, piaware-rx2 | a second receiver on its own stick: map on port 8082, SkyAware on 8083, Beast outputs on 30015 and 31015 | `components/ultrafeeder-rx2`, `components/piaware-rx2` |
+| fan | PWM control of the case fan on GPIO 18, by CPU temperature; only on the Pi, not in CI | `components/fan` |
 | materia | Materia's own quadlet and timer | `components/materia` |
 | healthcheck | checks the stack after each rollout and every 15 minutes | `components/healthcheck` |
 | host baseline | users, ssh, firewall, updates, Materia bootstrap | `ansible/host.yml` |

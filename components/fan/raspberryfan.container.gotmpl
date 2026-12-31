@@ -1,0 +1,29 @@
+[Unit]
+Description=PWM fan control on GPIO 18
+# Keep retrying: no start limit, so systemd never gives up for good.
+StartLimitIntervalSec=0
+
+[Service]
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=300
+
+[Container]
+Image=ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.0.0@sha256:771b6dad3fce76fd0d0961521835d577c6d4591875bd3adba4137bc341e10220
+ContainerName=raspberryfan
+# Only the GPIO chip of the SoC, nothing else of the host. The script claims
+# GPIO 18 with a pull-up: when it stops or is killed, the fan runs at full
+# speed.
+AddDevice=/dev/gpiochip0
+Network=none
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Exec=/usr/bin/python3 /src/fan.py --min-temp={{ .minTemp }} --max-temp={{ .maxTemp }} --fan-low={{ .fanLow }} --fan-high={{ .fanHigh }} --wait-time={{ .waitTime }} --pwm-gpio=18 --pwm-freq={{ .pwmFreq }}
+
+[Quadlet]
+# No dependency on the network: the fan control must start without it.
+DefaultDependencies=false
+
+[Install]
+WantedBy=multi-user.target

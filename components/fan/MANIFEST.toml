@@ -1,0 +1,22 @@
+# PWM fan control for the case fan on GPIO 18 (physical pin 12). The image
+# and the script come from github.com/tedsluis/raspberry-pi-pwm-fan-control.
+# Only the Pi runs this: the CI hosts have no GPIO.
+
+[Defaults]
+# The fan starts at minTemp at fanLow percent and reaches fanHigh at maxTemp.
+# Below 40 percent it is not proven that this fan starts from standstill.
+minTemp = 40
+maxTemp = 60
+fanLow = 40
+fanHigh = 100
+# Seconds between two readings
+waitTime = 5
+# 100 Hz: software PWM costs under 1 percent of one core. At 10 kHz it took
+# 27 percent and the fan did not follow the duty cycle.
+pwmFreq = 100
+
+[[Services]]
+Service = "raspberryfan.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 300
+RestartedBy = ["raspberryfan.container"]

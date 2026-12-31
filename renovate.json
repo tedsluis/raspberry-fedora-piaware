@@ -32,6 +32,12 @@
       "schedule": ["* 1-2 * * 2,5"]
     },
     {
+      "description": "The fan control image is not covered by CI (no GPIO there): review and merge by hand",
+      "matchManagers": ["quadlet"],
+      "matchPackageNames": ["ghcr.io/tedsluis/raspberry-pi-pwm-fan-control"],
+      "automerge": false
+    },
+    {
       "description": "The CI test host must stay on the Fedora release the Pi runs",
       "matchPackageNames": ["quay.io/fedora/fedora"],
       "matchUpdateTypes": ["major"],
