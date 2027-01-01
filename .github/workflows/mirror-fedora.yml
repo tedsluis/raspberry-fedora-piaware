@@ -1,0 +1,67 @@
+---
+name: Mirror Fedora
+
+# Keeps a copy of the Fedora base image of the CI test host on GHCR.
+#
+# Fedora rebuilds quay.io/fedora/fedora:<release> every day and quay.io
+# removes the previous manifest within a day or two. A digest pinned there
+# stops existing, and the integration job then fails on every pull request.
+# GHCR keeps a manifest until someone deletes it, so ci/Containerfile pins
+# the copy. Renovate moves that pin to the newest copy in a pull request,
+# and CI tests the new base image before it is used.
+#
+# The source is a tag without a digest on purpose: following it is the whole
+# job of this workflow.
+
+on:
+  schedule:
+    # Sunday night, before Renovate's weekly run for CI dependencies.
+    - cron: "17 21 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-fedora
+  cancel-in-progress: false
+
+env:
+  # The Fedora release the Pi runs; the same as in ci/Containerfile.
+  FEDORA_RELEASE: "45"
+  SOURCE: quay.io/fedora/fedora
+  TARGET: ghcr.io/${{ github.repository }}/fedora
+
+jobs:
+  mirror:
+    name: Copy to GHCR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Copy all architectures
+        run: >-
+          skopeo copy --all --retry-times 3
+          "docker://$SOURCE:$FEDORA_RELEASE"
+          "docker://$TARGET:$FEDORA_RELEASE"
+
+      - name: Compare the digests
+        run: |
+          source_digest="$(skopeo inspect --no-creds --format '{{.Digest}}' "docker://$SOURCE:$FEDORA_RELEASE")"
+          target_digest="$(skopeo inspect --format '{{.Digest}}' "docker://$TARGET:$FEDORA_RELEASE")"
+          echo "source: $source_digest"
+          echo "target: $target_digest"
+          {
+            echo "### Fedora $FEDORA_RELEASE mirrored"
+            echo
+            echo "\`$TARGET:$FEDORA_RELEASE@$target_digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+          test "$source_digest" = "$target_digest"
