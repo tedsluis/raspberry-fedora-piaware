@@ -4,16 +4,19 @@ Description=PWM fan control on GPIO 18
 StartLimitIntervalSec=0
 
 [Service]
-Restart=on-failure
+# Always: after "podman stop" or a stray SIGTERM the script ends with exit
+# status 0, and on-failure then left the fan control off. Only "systemctl
+# stop raspberryfan.service" keeps it stopped.
+Restart=always
 RestartSec=5s
 TimeoutStartSec=300
 
 [Container]
-Image=ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.0.1@sha256:73a814dc6ab790812cdcc5630f56b520320c3893124d45bfa0aabb0869c993ea
+Image=ghcr.io/tedsluis/raspberry-pi-pwm-fan-control:2.1.0@sha256:6e6fe0f53958bf0f3c8aceb663f74ff026a0d163f23a601e8dd77ccc87e8085e
 ContainerName=raspberryfan
 # Only the GPIO chip of the SoC, nothing else of the host. The script claims
-# GPIO 18 with a pull-up: when it stops or is killed, the fan runs at full
-# speed.
+# GPIO 18 with a pull-up: when it stops or is killed, the line stays high
+# and the fan runs at full speed. Best effort: nothing checks the rotor.
 AddDevice=/dev/gpiochip0
 Network=none
 ReadOnly=true

@@ -12,9 +12,9 @@ minTemp = 30
 maxTemp = 60
 fanLow = 30
 fanHigh = 100
-# Seconds at full speed when the fan starts from standstill. Only matters
-# when the Pi gets colder than minTemp: it is not proven that this fan
-# starts at 30 percent.
+# Seconds at full speed when the fan starts from standstill and, since
+# image 2.1.0, at the first reading after the service starts. It is not
+# proven that this fan starts at 30 percent.
 kickTime = 2
 # Seconds between two readings
 waitTime = 5
