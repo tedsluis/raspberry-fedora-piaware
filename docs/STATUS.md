@@ -148,6 +148,10 @@ nothing is prepared or built until it has arrived.
   every hour and refuses a GPIO chip with an unknown label. Failing safe is
   best effort (owner, 2027-01-01): the temperature alert of the host check
   is the net. Details in `CHANGELOG.md` of the fan repository.
+- 2027-01-01: fan control image 2.1.1 (was 2.1.0). Only the message at a
+  start without a usable GPIO chip changed: it now says whether the device
+  is missing, cannot be opened or is another chip. The control of the fan
+  is the same.
 
 ## Next steps
 
