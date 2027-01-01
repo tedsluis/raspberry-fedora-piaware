@@ -141,6 +141,13 @@ nothing is prepared or built until it has arrived.
 - 2027-01-01, decided by the owner: the fan keeps running and only its
   speed follows the temperature. `minTemp` 30 and `fanLow` 30 (were 40 and
   40), with two seconds at full speed when the fan starts from standstill.
+- 2027-01-01: fan control image 2.1.0 (was 2.0.1) and `Restart=always`
+  (was `on-failure`), after an independent review of the fan repository.
+  The image fixes a stop that could hang and gives the two seconds at full
+  speed also at the first reading after a start; it logs a status line
+  every hour and refuses a GPIO chip with an unknown label. Failing safe is
+  best effort (owner, 2027-01-01): the temperature alert of the host check
+  is the net. Details in `CHANGELOG.md` of the fan repository.
 
 ## Next steps
 
