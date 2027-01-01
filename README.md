@@ -161,7 +161,7 @@ attributes/            sops-encrypted secrets for the Pi
 ci/                    integration test, lint checks, test attributes, test host image
 ansible/               host baseline playbook
 scripts/               recovery card, secrets, SDR serial and coverage helpers
-.github/workflows/     CI
+.github/workflows/     CI, and the weekly copy of the Fedora base image to GHCR
 renovate.json          update policy
 ```
 
@@ -421,7 +421,9 @@ before. The CI test host is pinned to the release the Pi runs, so upgrade
 both together: follow Fedora's
 [offline upgrade instructions](https://docs.fedoraproject.org/en-US/quick-docs/upgrading-fedora-offline/)
 on the Pi (`dnf system-upgrade`), then raise the Fedora version in
-`ci/Containerfile` and in this README through a pull request.
+`.github/workflows/mirror-fedora.yml`, run that workflow once by hand, and
+raise the version in `ci/Containerfile` (with the new digest) and in this
+README through a pull request.
 
 ## Rolling back
 
@@ -473,3 +475,13 @@ frames into ultrafeeder. `ci/run-integration.sh ci-dual` does the same
 with two receivers and then checks that the second has its own identity,
 that neither sees the data of the other, and that stopping the second
 leaves the first running.
+
+The test host is built on a copy of the Fedora base image:
+`ghcr.io/tedsluis/raspberry-fedora-piaware/fedora`, pinned by digest in
+`ci/Containerfile`. Fedora rebuilds `quay.io/fedora/fedora:45` every day and
+quay.io removes the previous manifest within a day or two, so a digest
+pinned there stops existing. The workflow `Mirror Fedora` copies the image
+to GHCR every Sunday night, where manifests are kept; Renovate moves the pin
+to the new copy in its weekly pull request for CI dependencies, and CI tests
+it before it merges. The workflow can also be started by hand (Actions,
+`Mirror Fedora`, `Run workflow`).

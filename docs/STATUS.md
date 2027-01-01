@@ -132,6 +132,12 @@ nothing is prepared or built until it has arrived.
   one core, no temperature or under-voltage alert, all four ADS-B containers
   healthy. The fan switched on and off 674 times, about every 2.3 minutes,
   because the idle temperature sits around 40 degrees.
+- 2027-01-01: the CI test host is built on a copy of the Fedora base image
+  on GHCR (`ghcr.io/tedsluis/raspberry-fedora-piaware/fedora`), refreshed
+  weekly by the workflow `Mirror Fedora`. Reason: quay.io removed the
+  pinned digest of `quay.io/fedora/fedora:45` on 2026-12-31 and again on
+  2027-01-01, a day after it was pinned, and the integration job then
+  failed on every pull request, Renovate's included.
 
 ## Next steps
 
@@ -157,12 +163,6 @@ nothing is prepared or built until it has arrived.
 7. Fan control: at idle the fan switches on and off about 26 times per hour
    (see below). Decide whether to leave it, widen the hysteresis or raise
    `minTemp` in `components/fan/MANIFEST.toml`.
-8. CI: quay.io removed the pinned digest of `quay.io/fedora/fedora:45` twice
-   within two days (2026-12-31 and 2027-01-01, "manifest unknown"). While
-   that digest is gone the integration job fails on every pull request,
-   Renovate's automerge included. Renovate updates this digest once a week;
-   decide whether that must be more often, or whether the test host needs
-   another source for its base image.
 
 ## Waiting for the owner
 

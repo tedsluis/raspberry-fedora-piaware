@@ -39,7 +39,7 @@
     },
     {
       "description": "The CI test host must stay on the Fedora release the Pi runs",
-      "matchPackageNames": ["quay.io/fedora/fedora"],
+      "matchPackageNames": ["quay.io/fedora/fedora", "ghcr.io/tedsluis/raspberry-fedora-piaware/fedora"],
       "matchUpdateTypes": ["major"],
       "enabled": false
     },
