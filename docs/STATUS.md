@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Current phase
 
@@ -127,6 +127,11 @@ nothing is prepared or built until it has arrived.
   four busy cores: 65 to 66 degrees with the fan at full speed, peak 66.7,
   back at 40 degrees three minutes later. No SELinux denials, no failed
   units.
+- 2027-01-01: 24-hour run of the fan control (image 2.0.1, from 2026-12-31
+  08:17, 25.9 hours): no restart, no error, no SELinux denial, 0.63 % of
+  one core, no temperature or under-voltage alert, all four ADS-B containers
+  healthy. The fan switched on and off 674 times, about every 2.3 minutes,
+  because the idle temperature sits around 40 degrees.
 
 ## Next steps
 
@@ -149,8 +154,15 @@ nothing is prepared or built until it has arrived.
 6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
-7. Fan control: collect the result of the 24-hour run that started on
-   2026-12-31 at 04:45 (restarts, journal, CPU use of the container).
+7. Fan control: at idle the fan switches on and off about 26 times per hour
+   (see below). Decide whether to leave it, widen the hysteresis or raise
+   `minTemp` in `components/fan/MANIFEST.toml`.
+8. CI: quay.io removed the pinned digest of `quay.io/fedora/fedora:45` twice
+   within two days (2026-12-31 and 2027-01-01, "manifest unknown"). While
+   that digest is gone the integration job fails on every pull request,
+   Renovate's automerge included. Renovate updates this digest once a week;
+   decide whether that must be more often, or whether the test host needs
+   another source for its base image.
 
 ## Waiting for the owner
 

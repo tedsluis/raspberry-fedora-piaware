@@ -1,5 +1,5 @@
 # Throwaway test host for CI: Fedora 45 with systemd and the same Podman major
 # version as the Pi. Never published.
-FROM quay.io/fedora/fedora:45@sha256:057c0e26676a9ce3e3ecea57357758139647878d2b4f76152988bd4d06362feb
+FROM quay.io/fedora/fedora:45@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e
 RUN dnf -y install systemd podman jq python3 curl iproute procps-ng && dnf clean all
 CMD ["/sbin/init"]
