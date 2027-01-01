@@ -138,6 +138,9 @@ nothing is prepared or built until it has arrived.
   pinned digest of `quay.io/fedora/fedora:45` on 2026-12-31 and again on
   2027-01-01, a day after it was pinned, and the integration job then
   failed on every pull request, Renovate's included.
+- 2027-01-01, decided by the owner: the fan keeps running and only its
+  speed follows the temperature. `minTemp` 30 and `fanLow` 30 (were 40 and
+  40), with two seconds at full speed when the fan starts from standstill.
 
 ## Next steps
 
@@ -160,9 +163,9 @@ nothing is prepared or built until it has arrived.
 6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
-7. Fan control: at idle the fan switches on and off about 26 times per hour
-   (see below). Decide whether to leave it, widen the hysteresis or raise
-   `minTemp` in `components/fan/MANIFEST.toml`.
+7. Fan control: check after a day that the fan kept running (no `fan off`
+   line in the journal of `raspberryfan.service`) and where the idle
+   temperature settles.
 
 ## Waiting for the owner
 
