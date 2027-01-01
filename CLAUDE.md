@@ -39,6 +39,8 @@ Start every session by reading `docs/STATUS.md` (where we are) and
   check passes. Update `docs/STATUS.md` after each step.
 - At a **STOP (physical)** explain exactly what the owner must do and wait.
 - Versions change only through git: no `podman auto-update`, no `:stable`
-  or floating tags without a digest.
+  or floating tags without a digest. One exception: the workflow
+  `mirror-fedora.yml` follows the tag `quay.io/fedora/fedora:<release>`
+  to copy it to GHCR; `ci/Containerfile` pins that copy by digest.
 - `local/` is gitignored and holds host facts such as the MAC address.
 - Keep `Image=` lines free of template syntax so Renovate can parse them.

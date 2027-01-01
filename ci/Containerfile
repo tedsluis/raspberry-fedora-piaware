@@ -1,5 +1,9 @@
 # Throwaway test host for CI: Fedora 45 with systemd and the same Podman major
 # version as the Pi. Never published.
-FROM quay.io/fedora/fedora:45@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e
+#
+# The base image is our own copy of quay.io/fedora/fedora on GHCR, made by
+# .github/workflows/mirror-fedora.yml: quay.io removes a manifest a day or
+# two after Fedora's next daily build, GHCR keeps it.
+FROM ghcr.io/tedsluis/raspberry-fedora-piaware/fedora:45@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e
 RUN dnf -y install systemd podman jq python3 curl iproute procps-ng && dnf clean all
 CMD ["/sbin/init"]
