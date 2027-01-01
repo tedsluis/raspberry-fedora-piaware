@@ -3,12 +3,19 @@
 # Only the Pi runs this: the CI hosts have no GPIO.
 
 [Defaults]
-# The fan starts at minTemp at fanLow percent and reaches fanHigh at maxTemp.
-# Below 40 percent it is not proven that this fan starts from standstill.
-minTemp = 40
+# The fan runs at fanLow percent at minTemp and reaches fanHigh at maxTemp;
+# below minTemp it stops. minTemp is far below what the Pi reaches (about
+# 35 degrees with the fan at full speed), so the fan keeps running and only
+# its speed follows the temperature. With minTemp at 40, the idle
+# temperature, it switched on and off 26 times per hour.
+minTemp = 30
 maxTemp = 60
-fanLow = 40
+fanLow = 30
 fanHigh = 100
+# Seconds at full speed when the fan starts from standstill. Only matters
+# when the Pi gets colder than minTemp: it is not proven that this fan
+# starts at 30 percent.
+kickTime = 2
 # Seconds between two readings
 waitTime = 5
 # 100 Hz: software PWM costs under 1 percent of one core. At 10 kHz it took

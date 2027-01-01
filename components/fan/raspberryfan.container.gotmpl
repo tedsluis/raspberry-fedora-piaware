@@ -19,7 +19,7 @@ Network=none
 ReadOnly=true
 DropCapability=all
 NoNewPrivileges=true
-Exec=/usr/bin/python3 /src/fan.py --min-temp={{ .minTemp }} --max-temp={{ .maxTemp }} --fan-low={{ .fanLow }} --fan-high={{ .fanHigh }} --wait-time={{ .waitTime }} --pwm-gpio=18 --pwm-freq={{ .pwmFreq }}
+Exec=/usr/bin/python3 /src/fan.py --min-temp={{ .minTemp }} --max-temp={{ .maxTemp }} --fan-low={{ .fanLow }} --fan-high={{ .fanHigh }} --wait-time={{ .waitTime }} --kick-time={{ .kickTime }} --pwm-gpio=18 --pwm-freq={{ .pwmFreq }}
 
 [Quadlet]
 # No dependency on the network: the fan control must start without it.
