@@ -135,9 +135,9 @@ nothing is prepared or built until it has arrived.
 - 2027-01-01: the CI test host is built on a copy of the Fedora base image
   on GHCR (`ghcr.io/tedsluis/raspberry-fedora-piaware/fedora`), refreshed
   weekly by the workflow `Mirror Fedora`. Reason: quay.io removed the
-  pinned digest of `quay.io/fedora/fedora:45` four times between 2026-12-25
-  and 2027-01-01, and the integration job then failed on every pull
-  request, Renovate's included.
+  pinned digest of `quay.io/fedora/fedora:45` on 2026-12-31 and again on
+  2027-01-01, a day after it was pinned, and the integration job then
+  failed on every pull request, Renovate's included.
 
 ## Next steps
 
