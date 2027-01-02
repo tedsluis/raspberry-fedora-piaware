@@ -362,7 +362,8 @@ paste them anywhere unfiltered.
 
 Changes to the host itself (`ansible/host.yml`) are not rolled out by
 Materia. After merging such a change, run the playbook from the workstation
-as in step 3.
+as in step 3. The whole playbook also upgrades the packages and may reboot;
+add `--tags sdr-tuning` to apply only the CPU governor and the usbfs memory.
 
 Alerts go to ntfy when a check starts failing, once a day while it keeps
 failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and

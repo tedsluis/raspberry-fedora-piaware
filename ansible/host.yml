@@ -45,6 +45,14 @@
       - rtl2832
       - rtl2832_sdr
       - rtl2838
+    # MLAT needs an even sample clock. A CPU that keeps changing frequency
+    # and a small usbfs buffer pool are known causes of "clock unstable" with
+    # the Airspy (see docs/PLAN.md, phase 9).
+    cpu_governor: performance
+    usbfs_memory_mb: 256
+    sdr_kernel_args:
+      - cpufreq.default_governor={{ cpu_governor }}
+      - usbcore.usbfs_memory_mb={{ usbfs_memory_mb }}
 
   handlers:
     - name: Reload sshd
@@ -323,6 +331,44 @@
         name: container_use_devices
         state: true
         persistent: true
+
+    # The kernel arguments make the settings hold from the next boot on (the
+    # cpufreq driver is a module, so a boot-time write could come too early);
+    # the task after it applies them to the running system. Run only these:
+    #   ... ansible-playbook ansible/host.yml --tags sdr-tuning
+    - name: Read the kernel arguments of the installed kernels
+      ansible.builtin.command: grubby --info=ALL
+      register: grubby_info
+      changed_when: false
+      check_mode: false
+      tags: sdr-tuning
+
+    - name: Set the CPU governor and the usbfs memory on the kernel command line
+      ansible.builtin.command: >-
+        grubby --update-kernel=ALL --args="{{ sdr_kernel_args | join(' ') }}"
+      when: sdr_kernel_args | reject('in', grubby_info.stdout) | list | length > 0
+      changed_when: true
+      tags: sdr-tuning
+
+    - name: Apply the CPU governor and the usbfs memory to the running system
+      ansible.builtin.shell: |
+        set -eu
+        changed=0
+        for file in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+          if [ "$(cat "$file")" != "{{ cpu_governor }}" ]; then
+            echo "{{ cpu_governor }}" > "$file"
+            changed=1
+          fi
+        done
+        file=/sys/module/usbcore/parameters/usbfs_memory_mb
+        if [ "$(cat "$file")" != "{{ usbfs_memory_mb }}" ]; then
+          echo "{{ usbfs_memory_mb }}" > "$file"
+          changed=1
+        fi
+        echo "changed=$changed"
+      register: sdr_tuning
+      changed_when: "'changed=1' in sdr_tuning.stdout"
+      tags: sdr-tuning
 
     # --- firewall ----------------------------------------------------------
     - name: Enable firewalld

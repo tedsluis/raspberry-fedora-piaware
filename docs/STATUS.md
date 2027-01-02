@@ -194,6 +194,19 @@ Stick Plus has not been reported as arrived.
   Chain 1 was not touched. `NoNewPrivileges` and the read-only USB bus
   work on the real device. Not yet seen: an MLAT "synchronized" status
   line of chain 2 with the Airspy, and a reboot.
+- 2027-01-02, MLAT of chain 2 with the Airspy: "clock unstable" in the
+  status lines of 11:19, 11:34 and, after a restart of `piaware-rx2` at
+  11:35, of 11:50; it synchronizes for part of each quarter (0.1 to 13.7
+  positions a minute, against 23 to 37 with the RTL stick). Chain 1
+  reported "clock unstable" once (11:34) and was synchronized again at
+  11:49. No lost buffers or samples reported, no core or thread saturated.
+  Upstream reports name unreported sample loss on USB, a CPU that changes
+  frequency and the 16 MB usbfs default as causes. First measure (owner
+  agreed): governor `performance` and 256 MB usbfs memory through
+  `ansible/host.yml`, tag `sdr-tuning`.
+- 2027-01-02: the host check reports "1 disconnects or resets in the last
+  24 hours" since 11:22. That is the old stick being pulled; it clears a
+  day after the swap.
 
 ## Next steps
 
@@ -211,7 +224,9 @@ Stick Plus has not been reported as arrived.
    passive antenna adds.
 4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
    done and step 6 is rolled out with the Airspy in place. Still to do of
-   step 7: MLAT synchronized on chain 2, and a restart of `airspy-rx2`
+   step 7: MLAT synchronized on chain 2 (not yet, see above; if the host
+   tuning does not help, unplug the RTL stick as a test of the shared USB
+   hub), and a restart of `airspy-rx2`
    alone and a reboot. Then step 8: 24 to 48 hours for stability, about a
    week of coverage against chain 1, gain only after the first stable day.
    Chain 1 waits for the Pro Stick Plus.

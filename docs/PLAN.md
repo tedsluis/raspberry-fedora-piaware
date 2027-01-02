@@ -144,6 +144,9 @@ workstation), run over ssh:
   no effect on ports published by Podman, which are reachable from every
   source that can route to the Pi (accepted by the owner, see STATUS).
 - `dnf5-automatic` with a proposed reboot window.
+- For the receivers (added 2027-01-02, tag `sdr-tuning`): CPU governor
+  `performance` and 256 MB of usbfs memory, on the kernel command line and
+  applied to the running system. Reason in phase 9.
 
 Check: the playbook runs twice with no changes on the second run.
 
@@ -459,6 +462,15 @@ changes the repository:
    under-voltage and USB events zero; per-core CPU load and temperature
    (the fan follows); chain 1 undisturbed. When MLAT does not synchronize:
    the fallback above.
+   Found on 2027-01-02: MLAT of chain 2 reports "clock unstable" in most
+   status lines, also after a restart of `piaware-rx2`, without reported
+   lost buffers. Measures in this order: (a) CPU governor `performance`
+   and more usbfs memory on the host (`ansible/host.yml`, tag
+   `sdr-tuning`); the maintainer of airspy-conf names the Pi clocking down
+   as a cause and others the 16 MB usbfs default; (b) unplug the RTL stick
+   for half an hour to see whether the shared USB 2.0 hub of the Pi is the
+   cause; (c) the fallback above, expected to change little because readsb
+   passes the timestamps on unchanged.
 8. 24 to 48 hours for stability (under-voltage, USB, lost samples, MLAT,
    temperature), then about a week of coverage against chain 1 as the
    reference, over comparable hours. Gain is tuned only after the first
