@@ -18,9 +18,9 @@ Network={{ .networkName }}.network
 Environment=TZ={{ .timezone }}
 Environment=AIRSPY_ADSB_SERIAL={{ .airspySerial }}
 Environment=AIRSPY_ADSB_SAMPLE_RATE={{ .sampleRate }}
-# Packs the samples on the USB bus, which the Airspy shares with the SSD and
-# the other receiver.
-Environment=AIRSPY_ADSB_BIT_PACKING=true
+# Bit packing (bitPacking in the manifest) saves a quarter of the USB
+# traffic but halves the block the stick hands to USB.
+Environment=AIRSPY_ADSB_BIT_PACKING={{ .bitPacking }}
 Environment=AIRSPY_ADSB_RF_GAIN={{ .gain }}
 # AIRSPY_ADSB_BIAS_TEE stays unset: the external bias tee feeds the antenna,
 # and two supplies must never meet on one cable.

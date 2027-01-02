@@ -462,15 +462,23 @@ changes the repository:
    under-voltage and USB events zero; per-core CPU load and temperature
    (the fan follows); chain 1 undisturbed. When MLAT does not synchronize:
    the fallback above.
-   Found on 2027-01-02: MLAT of chain 2 reports "clock unstable" in most
-   status lines, also after a restart of `piaware-rx2`, without reported
-   lost buffers. Measures in this order: (a) CPU governor `performance`
-   and more usbfs memory on the host (`ansible/host.yml`, tag
-   `sdr-tuning`); the maintainer of airspy-conf names the Pi clocking down
-   as a cause and others the 16 MB usbfs default; (b) unplug the RTL stick
-   for half an hour to see whether the shared USB 2.0 hub of the Pi is the
-   cause; (c) the fallback above, expected to change little because readsb
-   passes the timestamps on unchanged.
+   Found on 2027-01-02: MLAT of chain 2 reports "clock unstable" in every
+   status line, also after a restart of `piaware-rx2`, without reported
+   lost buffers. Ruled out by trying: CPU governor `performance` and more
+   usbfs memory (kept, `ansible/host.yml`, tag `sdr-tuning`), and the RTL
+   stick on the shared USB 2.0 hub (chain 1 stopped for half an hour).
+   Measured: the Beast timestamps of chain 2 fall behind those of chain 1
+   by odd multiples of 4096 samples a few times in five minutes. That is
+   the block of the firmware with bit packing on, so the loss is in the
+   stick and the Beast path after the decoder is not involved. Measures in
+   this order, one per pull request, each followed by a restart of
+   `piaware-rx2` and ten minutes of measuring the steps: (a) bit packing
+   off; on success switch back once to confirm; (b) a fixed gain; (c) load
+   tests on the host, then a powered hub or the workstation (owner).
+   The fallback above is not needed for this and is incomplete as written:
+   the template of piaware uses `beastHost` also for the unit order and
+   for the address of the MLAT results, and `ci/check-receivers.py` allows
+   only an ultrafeeder there.
 8. 24 to 48 hours for stability (under-voltage, USB, lost samples, MLAT,
    temperature), then about a week of coverage against chain 1 as the
    reference, over comparable hours. Gain is tuned only after the first
@@ -483,7 +491,7 @@ To verify on the hardware before relying on it:
   keeps working (otherwise piaware reads the Airspy container directly);
 - lost samples, per-core CPU load and temperature with both receivers and
   the SSD on the one USB controller (calculated USB load about 23 MB/s on
-  the shared USB 2 bus: 18 MB/s for 12 MSPS with bit packing plus about
+  the shared USB 2 bus: 18 MB/s for 12 MSPS with bit packing (24 without) plus about
   5 MB/s for the RTL stick; 20 MSPS is not planned);
 - the current the receivers draw. The Pi gives 1.2 A to all USB ports
   together, whatever the power supply; the Pro Stick Plus takes 300 mA and
