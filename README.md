@@ -365,7 +365,9 @@ as in step 3.
 
 Alerts go to ntfy when a check starts failing, once a day while it keeps
 failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and
-can take up to 75 minutes to report a dead feed; `adsb-hostcheck` runs
+can take up to 75 minutes to report a dead feed (15 minutes until the next
+run, then five checks that each retry for ten minutes); the receivers are
+checked side by side, so that holds for each of them; `adsb-hostcheck` runs
 hourly and covers disk space, failed units, under-voltage, USB disconnects
 and resets, the presence of every SDR stick, temperature and the end of life
 of the Fedora release. Under-voltage and USB trouble are counted in the

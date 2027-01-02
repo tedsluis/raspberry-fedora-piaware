@@ -356,6 +356,71 @@ cat /tmp/healthcheck.txt
 [[ "$(</var/lib/adsb-healthcheck/health-ultrafeeder-none.state)" == fail ]]
 echo "ok: each receiver is checked and reported on its own"
 
+# The counter must be a whole number twice; anything else fails the check
+# and is reported, instead of ending the script or counting as growth.
+# podman, systemctl and the notifier are stand-ins: "podman exec <name> jq"
+# prints the next line of <name>.counter.
+step "health check: unusable message counters"
+fixture="$(mktemp -d)"
+mkdir "$fixture/bin"
+cat >"$fixture/bin/podman" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+    inspect) echo healthy ;;
+    exec)
+        [[ "$3" == jq ]] || exit 0
+        file="$FIXTURE/$2.counter"
+        sed -n 1p "$file"
+        [[ "$(wc -l <"$file")" -le 1 ]] || sed -i 1d "$file"
+        ;;
+esac
+STUB
+printf '#!/bin/sh\nexit 0\n' >"$fixture/bin/systemctl"
+cat >"$fixture/bin/notify" <<'STUB'
+#!/bin/sh
+echo "$1 $2" >>"$FIXTURE/notified"
+STUB
+chmod +x "$fixture/bin/podman" "$fixture/bin/systemctl" "$fixture/bin/notify"
+counter_check() { # <expected exit status> <chains>
+    local status=0
+    : >"$fixture/notified"
+    FIXTURE="$fixture" PATH="$fixture/bin:$PATH" ADSB_NOTIFY="$fixture/bin/notify" RETRY_SECONDS=0 \
+        MESSAGE_WAIT_SECONDS="${MESSAGE_WAIT_SECONDS:-0}" ADSB_CHAINS="$2" \
+        /usr/local/bin/adsb-healthcheck.sh >/tmp/healthcheck.txt 2>&1 || status=$?
+    cat /tmp/healthcheck.txt
+    [[ "$status" -eq "$1" ]] || { echo "FAILED: expected exit status $1, got $status" >&2; exit 1; }
+}
+printf '%s\n' 10 20 >"$fixture/rxa.counter"
+counter_check 0 "rxa:"
+grep -q -x 'health-rxa ok' "$fixture/notified"
+printf '%s\n' 08 09 >"$fixture/rxa.counter"
+counter_check 0 "rxa:"
+for counters in ' 5' 'null null' 'abc 7' '1.5 2' '20 10' '7 7' '-1 5'; do
+    printf '%s\n' "${counters% *}" "${counters#* }" >"$fixture/rxa.counter"
+    echo "counter goes from \"${counters% *}\" to \"${counters#* }\""
+    counter_check 1 "rxa:"
+    grep -q '^FAILED: readsb message counter of rxa increases$' /tmp/healthcheck.txt
+    grep -q -x 'health-rxa fail' "$fixture/notified"
+done
+# A bad counter of one receiver leaves the report of the other intact.
+printf '%s\n' null null >"$fixture/rxa.counter"
+printf '%s\n' 10 20 >"$fixture/rxb.counter"
+counter_check 1 "rxa:pa rxb:pb"
+grep -q -x 'health-rxa fail' "$fixture/notified"
+grep -q -x 'health-rxb ok' "$fixture/notified"
+[[ "$(grep -c '^ok: ' /tmp/healthcheck.txt)" -eq 9 ]] || { echo "FAILED: expected nine passing checks" >&2; exit 1; }
+# The receivers are checked side by side: two waits of ten seconds take
+# about ten seconds, not twenty.
+printf '%s\n' 10 20 >"$fixture/rxa.counter"
+printf '%s\n' 10 20 >"$fixture/rxb.counter"
+started=$SECONDS
+MESSAGE_WAIT_SECONDS=10 counter_check 0 "rxa:pa rxb:pb"
+elapsed=$((SECONDS - started))
+((elapsed < 18)) || { echo "FAILED: the receivers were checked one after the other ($elapsed seconds)" >&2; exit 1; }
+if sed -n '1,5p' /tmp/healthcheck.txt | grep -q -E 'rxb|pb'; then echo "FAILED: the output is not in the order of the chains" >&2; exit 1; fi
+rm -rf "$fixture"
+echo "ok: the health check rejects unusable counters and checks the receivers side by side"
+
 if [[ "$ci_host" == ci-dual ]]; then
     step "second receiver: services"
     grep -q -- '---ultrafeeder-rx2.service---' /tmp/quadlet-dryrun.txt
