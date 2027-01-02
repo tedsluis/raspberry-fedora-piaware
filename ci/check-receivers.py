@@ -29,6 +29,8 @@ TEMPLATES = {
     "piaware": ["{name}.container.gotmpl"],
 }
 PORTS = ["webPort", "beastPort", "mlatResultsPort"]
+# USB vendor and product of the RTL2832U sticks, as the host check expects it.
+RTLSDR_USB_ID = "0bda:2838"
 
 
 def load(path: pathlib.Path) -> dict:
@@ -124,7 +126,7 @@ def host_errors(host: str, components: list[str]) -> list[str]:
         chains = " ".join(f"{name}:{readers.get(name, '')}" for name in ultrafeeders)
         if health["chains"] != chains:
             errors.append(f'healthcheck chains is "{health["chains"]}", expected "{chains}"')
-        expected = " ".join(serial for _, serial in serials)
+        expected = ";".join(f"{RTLSDR_USB_ID}={serial}" for _, serial in serials)
         if health["sdrSerials"] != expected:
             errors.append(f'healthcheck sdrSerials is "{health["sdrSerials"]}", expected "{expected}"')
     return errors

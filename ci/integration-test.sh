@@ -223,9 +223,15 @@ echo "ok: the host check runs seven checks and reports a full disk"
 step "host check: power, USB and SDR sticks"
 fixture="$(mktemp -d)"
 mkdir -p "$fixture/usb/1-1.1" "$fixture/usb/1-1.2" "$fixture/usb/2-1"
-echo 00000001 >"$fixture/usb/1-1.1/serial"
-echo 00001092 >"$fixture/usb/1-1.2/serial"
-echo DISK >"$fixture/usb/2-1/serial"
+usb_device() { # <directory> <vendor> <product> <serial>
+    echo "$2" >"$fixture/usb/$1/idVendor"
+    echo "$3" >"$fixture/usb/$1/idProduct"
+    echo "$4" >"$fixture/usb/$1/serial"
+}
+usb_device 1-1.1 0bda 2838 00000001
+usb_device 1-1.2 1d50 60a1 'AIRSPY SN:0123456789ABCDEF'
+usb_device 2-1 0bda 9210 DISK
+sticks='0bda:2838=00000001;1d50:60a1=AIRSPY SN:0123456789ABCDEF'
 printf '%s\n' 'usb 1-1.1: new high-speed USB device number 3 using xhci_hcd' >"$fixture/quiet.log"
 printf '%s\n' \
     'hwmon hwmon0: Undervoltage detected!' \
@@ -234,22 +240,75 @@ printf '%s\n' \
     'usb 1-1.3: USB disconnect, device number 3' \
     'usb 2-1: reset SuperSpeed USB device number 2 using xhci_hcd' >"$fixture/trouble.log"
 hostcheck() {
-    NTFY_URL="" USB_DEVICES_DIR="$fixture/usb" /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1 || true
+    NTFY_URL="" USB_DEVICES_DIR="${USB_DEVICES_DIR:-$fixture/usb}" /usr/local/bin/adsb-hostcheck.sh >/tmp/hostcheck.txt 2>&1 || true
     cat /tmp/hostcheck.txt
 }
-KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="00000001 00001092" hostcheck
+KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="$sticks" hostcheck
 grep -q '^ok: power supply voltage' /tmp/hostcheck.txt
 grep -q '^ok: USB devices stay connected' /tmp/hostcheck.txt
 grep -q '^ok: SDR sticks are present' /tmp/hostcheck.txt
-KERNEL_LOG_FILE="$fixture/trouble.log" SDR_SERIALS="00000001 00000002" hostcheck
+KERNEL_LOG_FILE="$fixture/trouble.log" SDR_SERIALS="0bda:2838=00000001;0bda:2838=00000002" hostcheck
 grep -q '^PROBLEM: power supply voltage: .*: 2 under-voltage events' /tmp/hostcheck.txt
 grep -q '^PROBLEM: USB devices stay connected: 2 disconnects or resets' /tmp/hostcheck.txt
 grep -q '^PROBLEM: SDR sticks are present: no stick with serial 00000002$' /tmp/hostcheck.txt
-echo 00000001 >"$fixture/usb/1-1.2/serial"
-KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="00000001" hostcheck
+# The right serial on another kind of device is not the receiver.
+KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="0bda:2838=DISK" hostcheck
+grep -q '^PROBLEM: SDR sticks are present: serial DISK belongs to another kind of device, not 0bda:2838$' /tmp/hostcheck.txt
+usb_device 1-1.2 0bda 2838 00000001
+KERNEL_LOG_FILE="$fixture/quiet.log" SDR_SERIALS="0bda:2838=00000001" hostcheck
 grep -q '^PROBLEM: SDR sticks are present: 2 sticks with serial 00000001$' /tmp/hostcheck.txt
+echo "ok: the host check counts under-voltage and USB events and checks the SDR sticks"
+
+# A reading that cannot be taken is a problem, never "ok".
+step "host check: readings that cannot be taken"
+echo 41234 >"$fixture/temp"
+printf 'SUPPORT_END=2999-01-01\n' >"$fixture/os-release"
+# Runs the host check with every source readable; arguments are
+# VARIABLE=value pairs that replace one of them.
+readable() {
+    (
+        export KERNEL_LOG_FILE="$fixture/quiet.log" THERMAL_ZONE_FILE="$fixture/temp"
+        export OS_RELEASE_FILE="$fixture/os-release" SDR_SERIALS=""
+        for setting in "$@"; do
+            export "${setting?}"
+        done
+        hostcheck
+    )
+}
+readable
+grep -q '^ok: power supply voltage' /tmp/hostcheck.txt
+grep -q '^ok: CPU temperature' /tmp/hostcheck.txt
+grep -q '^ok: Fedora release is supported' /tmp/hostcheck.txt
+readable KERNEL_LOG_FILE="$fixture/missing.log"
+grep -q '^PROBLEM: power supply voltage: cannot read the kernel log$' /tmp/hostcheck.txt
+grep -q '^PROBLEM: USB devices stay connected: cannot read the kernel log$' /tmp/hostcheck.txt
+: >"$fixture/empty.log"
+readable KERNEL_LOG_FILE="$fixture/empty.log"
+grep -q '^ok: USB devices stay connected' /tmp/hostcheck.txt
+readable THERMAL_ZONE_FILE="$fixture/missing"
+grep -q '^PROBLEM: CPU temperature: cannot read the temperature$' /tmp/hostcheck.txt
+echo warm >"$fixture/temp"
+readable
+grep -q '^PROBLEM: CPU temperature: cannot read the temperature$' /tmp/hostcheck.txt
+echo 85000 >"$fixture/temp"
+readable
+grep -q '^PROBLEM: CPU temperature: 85 degrees$' /tmp/hostcheck.txt
+readable OS_RELEASE_FILE="$fixture/missing"
+grep -q '^PROBLEM: Fedora release is supported: cannot read the end of support from ' /tmp/hostcheck.txt
+printf 'SUPPORT_END=soon\n' >"$fixture/os-release"
+readable
+grep -q '^PROBLEM: Fedora release is supported: cannot read the end of support: "soon" is not a date$' /tmp/hostcheck.txt
+readable SDR_SERIALS="0bda:2838=00000001" USB_DEVICES_DIR="$fixture/missing"
+grep -q '^PROBLEM: SDR sticks are present: cannot read the USB devices$' /tmp/hostcheck.txt
+mkdir "$fixture/bin"
+printf '#!/bin/sh\nexit 1\n' >"$fixture/bin/df"
+cp "$fixture/bin/df" "$fixture/bin/systemctl"
+chmod +x "$fixture/bin/df" "$fixture/bin/systemctl"
+readable PATH="$fixture/bin:$PATH"
+grep -q '^PROBLEM: root filesystem has free space: cannot read the disk usage$' /tmp/hostcheck.txt
+grep -q '^PROBLEM: no failed systemd units: cannot list the systemd units$' /tmp/hostcheck.txt
 rm -rf "$fixture"
-echo "ok: the host check counts under-voltage and USB events and checks the SDR serials"
+echo "ok: the host check reports a reading it cannot take"
 
 step "upstream health scripts exist"
 podman exec ultrafeeder test -x /healthcheck.sh

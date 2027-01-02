@@ -5,9 +5,9 @@
 # The receivers the health check watches: "<ultrafeeder>:<piaware>",
 # separated by spaces.
 chains = "ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2"
-# Serials of the SDR sticks the host check expects, separated by spaces.
-# Empty in CI: there is no SDR.
-sdrSerials = "00000001 00001092"
+# The SDR sticks the host check expects: "<USB vendor>:<product>=<serial>",
+# separated by semicolons. Empty in CI: there is no SDR.
+sdrSerials = "0bda:2838=00000001;0bda:2838=00001092"
 
 [[Services]]
 Service = "adsb-healthcheck.timer"
