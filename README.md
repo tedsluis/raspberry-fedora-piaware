@@ -365,6 +365,11 @@ Materia. After merging such a change, run the playbook from the workstation
 as in step 3. The whole playbook also upgrades the packages and may reboot;
 add `--tags sdr-tuning` to apply only the CPU governor and the usbfs memory.
 
+`scripts/beast-ts-compare.py` compares the Beast timestamps of the two
+receivers for the same aircraft messages and lists every step, which is
+what an MLAT server reports as an unstable clock:
+`scripts/beast-ts-compare.py <pi>:30015 <pi>:30005 --seconds 600`.
+
 Alerts go to ntfy when a check starts failing, once a day while it keeps
 failing, and when it recovers. `adsb-healthcheck` covers the ADS-B stack and
 can take up to 75 minutes to report a dead feed (15 minutes until the next
