@@ -1,0 +1,24 @@
+# airspy_adsb on the Airspy Mini of the second receiver. readsb cannot read
+# an Airspy, so this container decodes and offers Beast on port 30005 inside
+# the network of the receiver; ultrafeeder-rx2 reads it (beastSource).
+# No host runs this component until the Airspy is plugged into the Pi.
+
+[Defaults]
+timezone = "Europe/Amsterdam"
+containerName = "airspy-rx2"
+# The network of the receiver this decoder belongs to; the network file is
+# part of the ultrafeeder component of that receiver.
+networkName = "adsb-rx2"
+# Serial of the Airspy as airspy_adsb wants it: hexadecimal with 0x. The host
+# check expects the same device as sysfs shows it (sdrSerials).
+airspySerial = "0x637862DC2F4528D7"
+# 12 MSPS: 20 is not officially supported on the Mini.
+sampleRate = 12
+# 0 to 21, or auto
+gain = "auto"
+
+[[Services]]
+Service = "airspy-rx2.service"
+# Same as TimeoutStartSec in the quadlet; the Materia default is 90 seconds.
+Timeout = 900
+RestartedBy = ["airspy-rx2.container"]

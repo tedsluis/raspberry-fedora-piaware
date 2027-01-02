@@ -1,5 +1,9 @@
 [Unit]
 Description=ADS-B ultrafeeder (readsb and tar1090)
+{{- if .beastSource }}
+After={{ .beastSource }}.service
+Wants={{ .beastSource }}.service
+{{- end }}
 # Keep retrying: no start limit, so systemd never gives up for good.
 StartLimitIntervalSec=0
 
@@ -37,6 +41,16 @@ Environment=READSB_GAIN=auto
 Environment=READSB_RTLSDR_DEVICE={{ .sdrSerial }}
 Volume=/dev/bus/usb:/dev/bus/usb
 PodmanArgs=--device-cgroup-rule "c 189:* rwm"
+{{- end }}
+{{- if .beastSource }}
+# This receiver has no stick that readsb can read: another container on its
+# network decodes and readsb fetches the Beast data there.
+Environment=ULTRAFEEDER_CONFIG=adsb,{{ .beastSource }},30005,beast_in
+{{- end }}
+{{- if .airspyGraphs }}
+# Graphs of the Airspy statistics, fetched from the decoder over HTTP.
+Environment=ENABLE_AIRSPY=true
+Environment=URL_AIRSPY=http://{{ .beastSource }}
 {{- end }}
 Tmpfs=/run:exec,size=256M
 Tmpfs=/var/log:size=32M

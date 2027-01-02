@@ -19,3 +19,6 @@ secrets-plain/
 
 # Locally downloaded tools (sops)
 .tools/
+
+# Python bytecode
+__pycache__/

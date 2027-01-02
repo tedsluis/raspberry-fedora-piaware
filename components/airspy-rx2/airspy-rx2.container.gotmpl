@@ -1,0 +1,44 @@
+[Unit]
+Description=ADS-B decoder for the Airspy (airspy_adsb)
+# Keep retrying: no start limit, so systemd never gives up for good.
+StartLimitIntervalSec=0
+
+[Service]
+Restart=always
+RestartSec=30s
+TimeoutStartSec=900
+
+[Container]
+Image=ghcr.io/sdr-enthusiasts/airspy_adsb:latest@sha256:9833dc373442381e074a6dcdf91d04d7bd1b1c0a7f9c2ed993881c5ed549719b
+ContainerName={{ .containerName }}
+HostName={{ .containerName }}
+Network={{ .networkName }}.network
+# No published ports: only the ultrafeeder of this receiver reads the Beast
+# output (30005) and the statistics (80).
+Environment=TZ={{ .timezone }}
+Environment=AIRSPY_ADSB_SERIAL={{ .airspySerial }}
+Environment=AIRSPY_ADSB_SAMPLE_RATE={{ .sampleRate }}
+# Packs the samples on the USB bus, which the Airspy shares with the SSD and
+# the other receiver.
+Environment=AIRSPY_ADSB_BIT_PACKING=true
+Environment=AIRSPY_ADSB_RF_GAIN={{ .gain }}
+# AIRSPY_ADSB_BIAS_TEE stays unset: the external bias tee feeds the antenna,
+# and two supplies must never meet on one cable.
+# The next four are the values of the upstream example.
+Environment=AIRSPY_ADSB_CPUTIME_TARGET=90
+Environment=AIRSPY_ADSB_PREAMBLE_FILTER_MAX=20
+Environment=AIRSPY_ADSB_PREAMBLE_FILTER_NONCRC=5
+Environment=AIRSPY_ADSB_TIMEOUT=90
+# Statistics on port 80 (/stats.json), read by the graphs of ultrafeeder.
+Environment=AIRSPY_ADSB_STATS=true
+Volume=/dev/bus/usb:/dev/bus/usb:ro
+PodmanArgs=--device-cgroup-rule "c 189:* rwm"
+# The default capabilities stay: without them the web server for the
+# statistics does not start (tried on 2027-01-02).
+NoNewPrivileges=true
+Tmpfs=/run:exec,size=256M
+Tmpfs=/tmp:size=128M
+Tmpfs=/var/log:size=32M
+
+[Install]
+WantedBy=multi-user.target

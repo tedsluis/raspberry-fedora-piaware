@@ -165,6 +165,17 @@ Stick Plus has not been reported as arrived.
   (USB id, serial, firmware 1.0.0-rc10); nothing written to it. Values in
   `local/host-facts.md` and `docs/PLAN.md`.
 
+- 2027-01-02, follow-up of the review, each its own pull request: the host
+  check reports a reading it cannot take (#40); the health check validates
+  the message counter and checks the receivers side by side (#41); the
+  coverage recording counts only polls in which every receiver answered
+  with new data (#42); the Beast reader of the tests reads frames by
+  length (#43).
+- 2027-01-02, phase 9 step 4: component `airspy-rx2`, the `beastSource`
+  branch in the ultrafeeder templates, the decoder as third member of a
+  chain in the health check, the checker and a stand-in Beast source in
+  the integration test. No host runs `airspy-rx2` yet.
+
 ## Next steps
 
 1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
@@ -179,10 +190,11 @@ Stick Plus has not been reported as arrived.
 3. Phase 8: record the coverage for some weeks with
    `scripts/coverage-compare.py` on the workstation and decide what the
    passive antenna adds.
-4. Phase 9: the Airspy Mini is there (2027-01-02), so chain 2 goes first:
-   follow "Order for chain 2" in `docs/PLAN.md`, starting with reading the
-   ids and serial of the device and with the monitoring fixes from the
-   review. Chain 1 waits for the Pro Stick Plus.
+4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
+   done. Next is step 5, a STOP (physical): the owner replaces stick
+   `00001092` by the Airspy Mini on the Pi. Then the pull request that
+   switches the manifest (step 6) and the checks on the Pi (step 7).
+   Chain 1 waits for the Pro Stick Plus.
 5. (Dropped on 2027-01-02: root ssh login stays.)
 6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
@@ -202,6 +214,10 @@ Stick Plus has not been reported as arrived.
   under-voltage messages of the old power supply are then older than 24
   hours). If it still fails, there is new under-voltage: place the powered
   hub.
+- Restart the coverage recording on the workstation, so that it uses the
+  rules of #42 (`scripts/coverage-compare.py record ...`).
+- Phase 9 step 5: say when the stick of chain 2 can be replaced by the
+  Airspy Mini; chain 2 is down from that moment until step 6 is rolled out.
 - Tell when the Pro Stick Plus has arrived, and have the SMA connections
   and the powered hub at hand.
 - Decide on the optional items under next steps 5 and 6.

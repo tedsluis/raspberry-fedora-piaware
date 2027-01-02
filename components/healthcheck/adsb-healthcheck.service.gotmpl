@@ -1,14 +1,15 @@
 [Unit]
 Description=Check the health of the ADS-B stack
 # Every receiver that can be in "chains"; a name that is not there is ignored.
-After=ultrafeeder.service piaware.service ultrafeeder-rx2.service piaware-rx2.service
+After=ultrafeeder.service piaware.service ultrafeeder-rx2.service piaware-rx2.service airspy-rx2.service
 
 [Service]
 Type=oneshot
 # Backstop: five checks of at most ten minutes each, plus the time the
 # commands themselves may take. The receivers are checked side by side.
 TimeoutStartSec=75min
-# The receivers to check: "<ultrafeeder>:<piaware>", separated by spaces.
+# The receivers to check: "<ultrafeeder>:<piaware>[:<decoder>]", separated
+# by spaces.
 Environment="ADSB_CHAINS={{ .chains }}"
 EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
 ExecStart=/usr/local/bin/adsb-healthcheck.sh

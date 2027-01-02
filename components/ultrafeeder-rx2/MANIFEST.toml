@@ -19,6 +19,13 @@ sdrEnabled = true
 # Serial of the stick of this receiver, all eight digits: readsb reads a short
 # number as a device index. The host check expects it too (sdrSerials).
 sdrSerial = "00001092"
+# Name of a container on this network that decodes for this receiver and
+# offers Beast on port 30005, for a receiver readsb cannot read itself (an
+# Airspy). Empty for a receiver with its own stick; with a source, sdrEnabled
+# must be false.
+beastSource = ""
+# true when the source is airspy_adsb: graphs of its statistics
+airspyGraphs = false
 healthStartPeriod = "10m"
 # true in CI: isolates the containers from the internet
 networkInternal = false

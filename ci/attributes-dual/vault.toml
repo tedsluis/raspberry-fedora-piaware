@@ -15,6 +15,9 @@ healthcheckEnabled = false
 latitudeRx2 = "52.0001"
 longitudeRx2 = "5.0001"
 sdrEnabled = false
+# A stand-in for the Airspy decoder, started by the integration test. Until
+# then the name does not resolve and readsb keeps trying.
+beastSource = "beast-standin"
 healthStartPeriod = "1m"
 networkInternal = true
 

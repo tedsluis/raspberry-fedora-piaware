@@ -349,20 +349,26 @@ Upstream facts for the Airspy, read on 2027-01-02 (README of
   `AIRSPY_ADSB_TIMEOUT`.
 - The upstream example mounts `/dev/bus/usb` read-only, with the cgroup rule
   `c 189:* rwm` and tmpfs on `/run` (exec), `/tmp` and `/var/log`.
-- ultrafeeder side: `READSB_NET_ONLY=true`, no `READSB_DEVICE_TYPE`, no
-  `READSB_GAIN`, `ULTRAFEEDER_CONFIG=adsb,<host>,30005,beast_in`, and for
-  the graphs `ENABLE_AIRSPY=true` with `URL_AIRSPY=http://<host>`. The
-  statistics come over HTTP; no shared volume.
+- ultrafeeder side: no `READSB_DEVICE_TYPE`, no `READSB_GAIN`,
+  `ULTRAFEEDER_CONFIG=adsb,<host>,30005,beast_in`, and for the graphs
+  `ENABLE_AIRSPY=true` with `URL_AIRSPY=http://<host>`. The statistics
+  come over HTTP; no shared volume. The `airspy_adsb` example also sets
+  `READSB_NET_ONLY=true`; the ultrafeeder README only says to leave the
+  device type unset, which is what CI has always done, so it is not set.
+- The image has no health check (read from its config). `/healthcheck.sh`
+  of ultrafeeder (read on the Pi) looks at the age of `aircraft.json` and
+  at its own services, not at incoming data: an Airspy that delivers
+  nothing does not get the ultrafeeder killed. The readsb message counter
+  of the health check is what notices it.
 - 20 MSPS is not officially supported on the Mini, needs extra cooling and
   causes MLAT trouble sooner; 12 MSPS it is.
 - The bias tee of the Airspy gives 4.5 V with a budget of 50 mA. It stays
   off: the external bias tee feeds the antenna. Maximum RF input +10 dBm.
 - `airspy_adsb` needs firmware 1.0 rc7 or newer on the Airspy.
-- Unverified, the documentation does not settle it: a health check in the
-  image, the current the Mini draws, whether
-  readsb hands the Beast timestamps of the Airspy to piaware unchanged, and
-  what `/healthcheck.sh` of ultrafeeder does in net-only mode when no data
-  arrives.
+- Unverified, the documentation does not settle it: the current the Mini
+  draws, and whether MLAT synchronizes through readsb on the real device.
+  That readsb passes the timestamps of a Beast source on unchanged is
+  tested in CI with a stand-in source.
 
 Design for chain 2:
 
@@ -374,14 +380,16 @@ Design for chain 2:
   it, like the fan image.
 - The container starts narrower than the ultrafeeders (review finding
   R2-PODMAN-001): `/dev/bus/usb` read-only as upstream does, and
-  `NoNewPrivileges=true` and dropped capabilities if the image starts with
-  them. That is tried on the Pi in step 4 below and kept only when it
-  works.
+  `NoNewPrivileges=true`. Tried on the workstation without a device on
+  2027-01-02: the image starts with it. Without any capabilities the web
+  server for the statistics does not start, so the default capabilities
+  stay. Whether it opens the Airspy this way shows in step 7.
 - The ultrafeeder templates stay identical in both chains
   (`ci/check-receivers.py`). They get one new default, `beastSource`, empty
   for a receiver with its own stick. When it is set the template adds
-  `READSB_NET_ONLY`, the `ULTRAFEEDER_CONFIG` line, `ENABLE_AIRSPY` and
-  `URL_AIRSPY`, and `After=` and `Wants=` on the source. `sdrEnabled` must
+  the `ULTRAFEEDER_CONFIG` line and `After=` and `Wants=` on the source; a
+  second default, `airspyGraphs`, adds `ENABLE_AIRSPY` and `URL_AIRSPY`
+  (off for the stand-in of CI, which has no statistics). `sdrEnabled` must
   then be false, so the ultrafeeder of chain 2 no longer gets the USB bus.
   CI already runs the ultrafeeders with `sdrEnabled = false`; that branch
   exists and is tested.
@@ -433,8 +441,9 @@ changes the repository:
    reading is missing.
 4. Build with the chain still on the RTL stick: the `beastSource` branch,
    the component `airspy-rx2` (not yet on the production host), the
-   checker, the stand-in test in CI. The rendered units of the Pi do not
-   change in this step; the integration test proves that.
+   checker, the stand-in test in CI. Built on 2027-01-02. The rendered
+   units of the Pi must not change in this step; that is checked on the
+   Pi after the rollout (no restart of a receiver).
 5. STOP (physical). The owner replaces stick `00001092` by the Airspy Mini:
    SMA to the DC-blocked side of the external bias tee, which keeps
    feeding the active antenna; never two DC supplies on one cable. Which

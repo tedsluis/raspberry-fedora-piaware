@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Health check for the ADS-B stack. Exits non-zero when a check keeps failing.
 #
-# A chain is one receiver: an ultrafeeder and the piaware that feeds from it.
-# ADSB_CHAINS lists them as "<ultrafeeder>:<piaware>", separated by spaces;
-# the piaware part may be empty. Each chain is checked and reported on its
+# A chain is one receiver: an ultrafeeder, the piaware that feeds from it
+# and, for a receiver readsb cannot read itself, the decoder it reads.
+# ADSB_CHAINS lists them as "<ultrafeeder>:<piaware>[:<decoder>]", separated
+# by spaces; the piaware part may be empty. Each chain is checked and reported on its
 # own, so an alert names the receiver that has the problem. The chains are
 # checked side by side: a receiver that is down does not delay the alert for
 # the other one.
 #
-# Checks per chain: both services are active, ultrafeeder is healthy, the
+# Checks per chain: the services are active, ultrafeeder is healthy, the
 # readsb message counter increases, and piaware is connected to FlightAware
 # and sending.
 # Each check is retried for a while, because the check also runs right after
@@ -79,11 +80,13 @@ check() {
 
 # Checks one chain and reports its state; returns 1 when a check failed.
 check_chain() {
-    local ultrafeeder="${1%%:*}" piaware="${1#*:}" key summary
+    local ultrafeeder piaware decoder key summary
+    IFS=: read -r ultrafeeder piaware decoder <<<"$1"
     # The first receiver keeps the state of the time before there were two.
     key="health-$ultrafeeder"
     [[ "$ultrafeeder" == ultrafeeder ]] && key=health
     failures=()
+    [[ -z "$decoder" ]] || check "$decoder.service is active" service_active "$decoder.service"
     check "$ultrafeeder.service is active" service_active "$ultrafeeder.service"
     [[ -z "$piaware" ]] || check "$piaware.service is active" service_active "$piaware.service"
     check "$ultrafeeder is healthy" ultrafeeder_healthy "$ultrafeeder"
