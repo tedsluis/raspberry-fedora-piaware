@@ -10,7 +10,52 @@ import socket
 import sys
 import time
 
+ESCAPE = 0x1A
 MLAT_TIMESTAMP = b"\xff\x00MLAT"
+# Bytes of the message after the type, by type: Mode A/C, Mode S short and
+# Mode S long. Before it come six bytes of timestamp and one of signal level.
+MESSAGE_LENGTH = {ord("1"): 2, ord("2"): 7, ord("3"): 14}
+LONG = ord("3")
+
+
+def frames(data: bytes) -> list[tuple[int, bytes]]:
+    """Split a Beast stream into (type, body) of every complete frame.
+
+    A frame is 0x1a, a type and a body of fixed length in which every 0x1a
+    is doubled. A frame that is cut short, by the end of the data or by the
+    start of the next frame, is left out, and so is a frame of another type.
+    """
+    found = []
+    position = 0
+    while position < len(data) - 1:
+        if data[position] != ESCAPE:
+            position += 1
+            continue
+        kind = data[position + 1]
+        if kind == ESCAPE:
+            position += 2  # a doubled 0x1a inside something that was skipped
+            continue
+        position += 2
+        if kind not in MESSAGE_LENGTH:
+            continue
+        length = 7 + MESSAGE_LENGTH[kind]
+        body = bytearray()
+        while len(body) < length and position < len(data):
+            if data[position] == ESCAPE:
+                if position + 1 >= len(data) or data[position + 1] != ESCAPE:
+                    break  # the next frame starts here, or the data ends
+                position += 1
+            body.append(data[position])
+            position += 1
+        if len(body) == length:
+            found.append((kind, bytes(body)))
+    return found
+
+
+def count(data: bytes) -> tuple[int, int]:
+    """Number of Mode S long frames, and how many have the MLAT timestamp."""
+    long_frames = [body for kind, body in frames(data) if kind == LONG]
+    return len(long_frames), sum(1 for body in long_frames if body[:6] == MLAT_TIMESTAMP)
 
 
 def main() -> int:
@@ -28,24 +73,7 @@ def main() -> int:
                 break
             data += chunk
 
-    # A frame starts with 0x1a and a type; a 0x1a inside a frame is doubled.
-    frames = mlat = 0
-    position = 0
-    while position < len(data) - 1:
-        if data[position] != 0x1A:
-            position += 1
-            continue
-        if data[position + 1] == 0x1A:
-            position += 2
-            continue
-        if data[position + 1] == ord("3"):
-            body = bytes(data[position + 2 : position + 40]).replace(b"\x1a\x1a", b"\x1a")
-            if len(body) >= 21:
-                frames += 1
-                if body[:6] == MLAT_TIMESTAMP:
-                    mlat += 1
-        position += 2
-    print(frames, mlat)
+    print(*count(bytes(data)))
     return 0
 
 
