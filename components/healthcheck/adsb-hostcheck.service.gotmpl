@@ -5,6 +5,7 @@ Description=Check the health of the host
 Type=oneshot
 TimeoutStartSec=5min
 EnvironmentFile=-{{ m_dataDir "healthcheck" }}/ntfy.env
-# Serials of the SDR sticks that must be plugged in, separated by spaces.
+# The SDR sticks that must be plugged in: "<vendor>:<product>=<serial>",
+# separated by semicolons.
 Environment="SDR_SERIALS={{ .sdrSerials }}"
 ExecStart=/usr/local/bin/adsb-hostcheck.sh

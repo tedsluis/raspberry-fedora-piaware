@@ -411,7 +411,8 @@ writes a saved EEPROM back.
 | Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |
 | "under-voltage events" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep -i voltage` | Use the official 5.1 V 3 A power supply and its cable; put the SDR sticks on a powered USB hub |
 | "disconnects or resets" in that alert | `sudo journalctl _TRANSPORT=kernel --since -24h \| grep 'usb '` | Expected for a day after replugging something; otherwise check the cable, the hub and the power supply |
-| "no stick with serial" or "sticks with serial" in that alert | `grep . /sys/bus/usb/devices/*/serial` | Replug the stick; two sticks with the same serial need a new serial on one of them (`scripts/set-sdr-serial.sh`). The expected serials are `sdrSerials` in `components/healthcheck/MANIFEST.toml` |
+| "cannot read ..." in that alert | Run the check by hand and look at the line | The check could not take that reading (disk usage, units, kernel log, USB devices, temperature, end of support) and does not know whether it is fine; find out why the source is gone |
+| "no stick with serial" or "sticks with serial" in that alert | `grep . /sys/bus/usb/devices/*/serial` | Replug the stick; two sticks with the same serial need a new serial on one of them (`scripts/set-sdr-serial.sh`). The expected sticks are `sdrSerials` in `components/healthcheck/MANIFEST.toml`, as `<USB vendor>:<product>=<serial>` |
 | FlightAware: no data | Is the Pi reachable over ssh | Power, network, or the SSD |
 
 ### Upgrading Fedora
