@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2027-01-02
+Last updated: 2027-01-02 (Airspy Mini in place)
 
 ## Current phase
 
@@ -181,6 +181,20 @@ Stick Plus has not been reported as arrived.
   `airspy-rx2`, and the health check and host check expect the decoder and
   the Airspy. Merged after the owner replaced the stick (step 5).
 
+- 2027-01-02, phase 9 steps 5 to 7: the owner replaced stick `00001092` by
+  the Airspy Mini at 11:05 (USB port 1-1.3, straight in the Pi, no hub);
+  the switch was merged and rolled out by a Materia run started by hand at
+  11:06. Chain 2 was down for about three minutes. First checks: the
+  decoder opened the Airspy by its serial at 12 MSPS with bit packing, gain
+  settled at 20 (auto), no lost buffers, the readsb counter of chain 2
+  rises (about 1800 messages a second), 162 aircraft against 70 on chain 1
+  at that moment, piaware-rx2 reconnected and feeds FlightAware, the MLAT
+  results connection is back. `airspy_adsb` takes about 85 % of one core;
+  CPU 44 degrees; no under-voltage, disconnect or reset in the kernel log.
+  Chain 1 was not touched. `NoNewPrivileges` and the read-only USB bus
+  work on the real device. Not yet seen: an MLAT "synchronized" status
+  line of chain 2 with the Airspy, and a reboot.
+
 ## Next steps
 
 1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
@@ -196,8 +210,10 @@ Stick Plus has not been reported as arrived.
    `scripts/coverage-compare.py` on the workstation and decide what the
    passive antenna adds.
 4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
-   done and step 6 is rolled out with the Airspy in place. Next are the
-   checks on the Pi (step 7) and the waiting of step 8.
+   done and step 6 is rolled out with the Airspy in place. Still to do of
+   step 7: MLAT synchronized on chain 2, and a restart of `airspy-rx2`
+   alone and a reboot. Then step 8: 24 to 48 hours for stability, about a
+   week of coverage against chain 1, gain only after the first stable day.
    Chain 1 waits for the Pro Stick Plus.
 5. (Dropped on 2027-01-02: root ssh login stays.)
 6. Optional, from the architecture study: a script that removes a receiver
