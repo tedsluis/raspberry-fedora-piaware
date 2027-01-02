@@ -1,7 +1,6 @@
 # airspy_adsb on the Airspy Mini of the second receiver. readsb cannot read
 # an Airspy, so this container decodes and offers Beast on port 30005 inside
 # the network of the receiver; ultrafeeder-rx2 reads it (beastSource).
-# No host runs this component until the Airspy is plugged into the Pi.
 
 [Defaults]
 timezone = "Europe/Amsterdam"

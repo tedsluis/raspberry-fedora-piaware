@@ -1,6 +1,6 @@
 # Materia repository manifest: which host runs which components.
 [Hosts.raspberry-fedora-piaware]
-Components = ["materia", "ultrafeeder", "piaware", "ultrafeeder-rx2", "piaware-rx2", "healthcheck", "fan"]
+Components = ["materia", "ultrafeeder", "piaware", "ultrafeeder-rx2", "piaware-rx2", "airspy-rx2", "healthcheck", "fan"]
 
 # Host used by the CI integration test (no SDR, no FlightAware).
 [Hosts.ci]

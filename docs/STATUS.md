@@ -176,6 +176,11 @@ Stick Plus has not been reported as arrived.
   chain in the health check, the checker and a stand-in Beast source in
   the integration test. No host runs `airspy-rx2` yet.
 
+- Phase 9 step 6: the manifest switches chain 2 to the Airspy Mini:
+  `airspy-rx2` on the Pi, `ultrafeeder-rx2` without a stick and reading
+  `airspy-rx2`, and the health check and host check expect the decoder and
+  the Airspy. Merged after the owner replaced the stick (step 5).
+
 ## Next steps
 
 1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
@@ -191,9 +196,8 @@ Stick Plus has not been reported as arrived.
    `scripts/coverage-compare.py` on the workstation and decide what the
    passive antenna adds.
 4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
-   done. Next is step 5, a STOP (physical): the owner replaces stick
-   `00001092` by the Airspy Mini on the Pi. Then the pull request that
-   switches the manifest (step 6) and the checks on the Pi (step 7).
+   done and step 6 is rolled out with the Airspy in place. Next are the
+   checks on the Pi (step 7) and the waiting of step 8.
    Chain 1 waits for the Pro Stick Plus.
 5. (Dropped on 2027-01-02: root ssh login stays.)
 6. Optional, from the architecture study: a script that removes a receiver
@@ -216,8 +220,6 @@ Stick Plus has not been reported as arrived.
   hub.
 - Restart the coverage recording on the workstation, so that it uses the
   rules of #42 (`scripts/coverage-compare.py record ...`).
-- Phase 9 step 5: say when the stick of chain 2 can be replaced by the
-  Airspy Mini; chain 2 is down from that moment until step 6 is rolled out.
 - Tell when the Pro Stick Plus has arrived, and have the SMA connections
   and the powered hub at hand.
 - Decide on the optional items under next steps 5 and 6.

@@ -111,8 +111,8 @@ or offline, the only signal is FlightAware's notification.
 |------|------|-------|
 | ultrafeeder | readsb on the RTL2832U stick, tar1090 map on port 8080 | `components/ultrafeeder` |
 | piaware | feeds FlightAware, returns MLAT results, SkyAware on port 8081 | `components/piaware` |
-| ultrafeeder-rx2, piaware-rx2 | a second receiver on its own stick: map on port 8082, SkyAware on 8083, Beast outputs on 30015 and 31015 | `components/ultrafeeder-rx2`, `components/piaware-rx2` |
-| airspy-rx2 | `airspy_adsb` for an Airspy Mini as the stick of the second receiver; prepared, no host runs it yet (see phase 9 in `docs/PLAN.md`) | `components/airspy-rx2` |
+| ultrafeeder-rx2, piaware-rx2 | a second receiver on its own stick (an Airspy Mini, see airspy-rx2): map on port 8082, SkyAware on 8083, Beast outputs on 30015 and 31015 | `components/ultrafeeder-rx2`, `components/piaware-rx2` |
+| airspy-rx2 | `airspy_adsb` decodes for the Airspy Mini, the stick of the second receiver; `ultrafeeder-rx2` reads its Beast output inside the network of that receiver | `components/airspy-rx2` |
 | fan | PWM control of the case fan on GPIO 18, by CPU temperature; only on the Pi, not in CI | `components/fan` |
 | materia | Materia's own quadlet and timer | `components/materia` |
 | healthcheck | checks the stack after each rollout and every 15 minutes | `components/healthcheck` |
@@ -352,8 +352,8 @@ sudo podman exec piaware piaware-status   # FlightAware connection and MLAT
 cat /var/lib/adsb-healthcheck/*.state     # last reported state per check
 ```
 
-The containers of the second receiver are `ultrafeeder-rx2` and
-`piaware-rx2`. The state files are `health` for the first receiver,
+The containers of the second receiver are `airspy-rx2`, `ultrafeeder-rx2`
+and `piaware-rx2`. The state files are `health` for the first receiver,
 `health-ultrafeeder-rx2` for the second, `host` and `materia`.
 
 The container logs (`journalctl -u ultrafeeder -u piaware`, and the same
@@ -408,7 +408,7 @@ writes a saved EEPROM back.
 
 | Alert | First look | Usual fix |
 |-------|-----------|-----------|
-| ADS-B health check failed | `sudo podman ps`, `journalctl -u adsb-healthcheck -n 30`; the alert names the receiver | Wait for the recovery message after a rollout or an internet outage; otherwise restart that receiver: `sudo systemctl restart ultrafeeder piaware` or `sudo systemctl restart ultrafeeder-rx2 piaware-rx2` |
+| ADS-B health check failed | `sudo podman ps`, `journalctl -u adsb-healthcheck -n 30`; the alert names the receiver | Wait for the recovery message after a rollout or an internet outage; otherwise restart that receiver: `sudo systemctl restart ultrafeeder piaware` or `sudo systemctl restart airspy-rx2 ultrafeeder-rx2 piaware-rx2` |
 | "readsb message counter" in that alert | Is the SDR stick still there: `lsusb` | Replug the stick; readsb retries by itself |
 | Materia rollout failed | `journalctl -u materia-update -n 50` | Often GitHub or the registry was unreachable and the next run succeeds; after a bad change see "Rolling back" |
 | Host check failed | `sudo /usr/local/bin/adsb-hostcheck.sh` | Depends on the line that says PROBLEM: free disk space with `sudo podman image prune`, read `systemctl --failed`, replace a weak power supply |

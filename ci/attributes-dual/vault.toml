@@ -18,6 +18,8 @@ sdrEnabled = false
 # A stand-in for the Airspy decoder, started by the integration test. Until
 # then the name does not resolve and readsb keeps trying.
 beastSource = "beast-standin"
+# The stand-in has no statistics to draw.
+airspyGraphs = false
 healthStartPeriod = "1m"
 networkInternal = true
 

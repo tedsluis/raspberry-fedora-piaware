@@ -1,5 +1,6 @@
-# Second receiver: readsb + tar1090 on the second SDR stick, with its own
-# network and volumes. The templates are copies of those in ../ultrafeeder
+# Second receiver: readsb + tar1090, with its own network and volumes. Its
+# stick is an Airspy Mini, which readsb cannot read: the component airspy-rx2
+# decodes and this one fetches the Beast data there. The templates are copies of those in ../ultrafeeder
 # and must stay identical to them (checked by ci/check-receivers.py).
 Secrets = ["latitudeRx2", "longitudeRx2"]
 
@@ -15,17 +16,17 @@ webPort = 8082
 beastPort = 30015
 mlatResultsPort = 31015
 # false in CI: no SDR, Beast data is injected on port 30004 instead
-sdrEnabled = true
-# Serial of the stick of this receiver, all eight digits: readsb reads a short
-# number as a device index. The host check expects it too (sdrSerials).
+sdrEnabled = false
+# Serial of the RTL-SDR stick this receiver had until the Airspy; only used
+# when sdrEnabled is true (going back).
 sdrSerial = "00001092"
 # Name of a container on this network that decodes for this receiver and
 # offers Beast on port 30005, for a receiver readsb cannot read itself (an
 # Airspy). Empty for a receiver with its own stick; with a source, sdrEnabled
 # must be false.
-beastSource = ""
+beastSource = "airspy-rx2"
 # true when the source is airspy_adsb: graphs of its statistics
-airspyGraphs = false
+airspyGraphs = true
 healthStartPeriod = "10m"
 # true in CI: isolates the containers from the internet
 networkInternal = false
