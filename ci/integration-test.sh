@@ -375,7 +375,12 @@ case "$1" in
         ;;
 esac
 STUB
-printf '#!/bin/sh\nexit 0\n' >"$fixture/bin/systemctl"
+# systemctl is-active <unit>: every unit is active, except DOWN_UNIT.
+cat >"$fixture/bin/systemctl" <<'STUB'
+#!/bin/sh
+[ "$2" = "${DOWN_UNIT:-}" ] && exit 3
+exit 0
+STUB
 cat >"$fixture/bin/notify" <<'STUB'
 #!/bin/sh
 echo "$1 $2" >>"$FIXTURE/notified"
@@ -402,6 +407,15 @@ for counters in ' 5' 'null null' 'abc 7' '1.5 2' '20 10' '7 7' '-1 5'; do
     grep -q '^FAILED: readsb message counter of rxa increases$' /tmp/healthcheck.txt
     grep -q -x 'health-rxa fail' "$fixture/notified"
 done
+# A receiver with a decoder of its own: the decoder is the third member of
+# the chain and its service is checked and named.
+printf '%s\n' 10 20 >"$fixture/rxa.counter"
+counter_check 0 "rxa:pa:decoder"
+grep -q '^ok: decoder.service is active$' /tmp/healthcheck.txt
+printf '%s\n' 10 20 >"$fixture/rxa.counter"
+DOWN_UNIT=decoder.service counter_check 1 "rxa:pa:decoder"
+grep -q '^FAILED: decoder.service is active$' /tmp/healthcheck.txt
+grep -q -x 'health-rxa fail' "$fixture/notified"
 # A bad counter of one receiver leaves the report of the other intact.
 printf '%s\n' null null >"$fixture/rxa.counter"
 printf '%s\n' 10 20 >"$fixture/rxb.counter"
@@ -522,6 +536,44 @@ if [[ "$ci_host" == ci-dual ]]; then
     echo "ok: the health check covers both receivers"
 
     # Stopping the second receiver must leave the first alone.
+    # A receiver that readsb cannot read itself (an Airspy) gets its data
+    # from a decoder in another container on its network. There is no Airspy
+    # here: a stand-in offers Beast frames the way airspy_adsb does. The
+    # frames must arrive in the second receiver only, and leave it with the
+    # timestamps of the source: the MLAT client of this receiver counts on
+    # the clock of the decoder.
+    step "second receiver: Beast source in another container"
+    unit_of() { sed -n "/^---$1.service---\$/,/^---.*\\.service---\$/p" /tmp/quadlet-dryrun.txt; }
+    unit_of ultrafeeder-rx2 | grep -q -- 'ULTRAFEEDER_CONFIG=adsb,beast-standin,30005,beast_in'
+    unit_of ultrafeeder-rx2 | grep -q '^After=.*beast-standin\.service'
+    if unit_of ultrafeeder | grep -q -E 'ULTRAFEEDER_CONFIG|ENABLE_AIRSPY|beast-standin'; then
+        echo "FAILED: the first receiver has a Beast source" >&2
+        exit 1
+    fi
+    pkill -f beast-inject.py || true
+    quiet_rx2() {
+        local first
+        first="$(messages_of ultrafeeder-rx2)"
+        sleep 5
+        [[ "$(messages_of ultrafeeder-rx2)" == "$first" ]]
+    }
+    both_quiet() { quiet && quiet_rx2; }
+    wait_for "both receivers are quiet" 90 both_quiet
+    rx1_before="$(messages_of ultrafeeder)" rx2_before="$(messages_of ultrafeeder-rx2)"
+    podman run -d --name beast-standin --network adsb-rx2 --security-opt label=disable \
+        -v "$src/ci:/ci:ro" --entrypoint python3 \
+        "$(podman inspect --format '{{.ImageName}}' ultrafeeder-rx2)" /ci/beast-serve.py 30005 >/dev/null
+    source_counted() { (($(messages_of ultrafeeder-rx2) > rx2_before)); }
+    wait_for "the second receiver counts the frames of its source" 300 source_counted
+    read -r frames mlat_frames marked < <(python3 "$src/ci/beast-read.py" "$rx2_ip" 30005 10 5a17)
+    echo "port 30005 of the second receiver: $frames frames, $marked with the timestamps of the source"
+    ((frames > 0)) || { echo "FAILED: no Beast data leaves the second receiver" >&2; exit 1; }
+    ((marked == frames)) || { echo "FAILED: the timestamps of the source were changed on the way" >&2; exit 1; }
+    [[ "$(messages_of ultrafeeder)" == "$rx1_before" ]] || { echo "FAILED: the first receiver counted frames of the source" >&2; exit 1; }
+    podman rm -f beast-standin >/dev/null
+    wait_for "the second receiver is quiet again" 60 quiet_rx2
+    echo "ok: the second receiver reads a Beast source and keeps its timestamps"
+
     step "second receiver: stopping it leaves the first running"
     started="$(systemctl show -p ActiveEnterTimestampMonotonic --value ultrafeeder.service)"
     feeder_started="$(systemctl show -p ActiveEnterTimestampMonotonic --value piaware.service)"

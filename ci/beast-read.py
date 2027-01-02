@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Read a Beast output port and count the Mode S long frames that arrive.
 
-Usage: beast-read.py <host> <port> <seconds>
-Prints "<frames> <frames with the MLAT timestamp>". Exits 1 when the port
-cannot be reached.
+Usage: beast-read.py <host> <port> <seconds> [<mark>]
+Prints "<frames> <frames with the MLAT timestamp>". With a mark, hexadecimal
+digits, a third number follows: the frames whose timestamp starts with those
+bytes, which tells whether a source's timestamps came through unchanged.
+Exits 1 when the port cannot be reached.
 """
 
 import socket
@@ -52,14 +54,19 @@ def frames(data: bytes) -> list[tuple[int, bytes]]:
     return found
 
 
-def count(data: bytes) -> tuple[int, int]:
-    """Number of Mode S long frames, and how many have the MLAT timestamp."""
+def count(data: bytes, mark: bytes | None = None) -> tuple[int, ...]:
+    """Number of Mode S long frames, how many have the MLAT timestamp and,
+    with a mark, how many have a timestamp that starts with it."""
     long_frames = [body for kind, body in frames(data) if kind == LONG]
-    return len(long_frames), sum(1 for body in long_frames if body[:6] == MLAT_TIMESTAMP)
+    result = [len(long_frames), sum(1 for body in long_frames if body[:6] == MLAT_TIMESTAMP)]
+    if mark is not None:
+        result.append(sum(1 for body in long_frames if body[:6].startswith(mark)))
+    return tuple(result)
 
 
 def main() -> int:
     host, port, seconds = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    mark = bytes.fromhex(sys.argv[4]) if len(sys.argv) > 4 else None
     data = bytearray()
     deadline = time.monotonic() + seconds
     with socket.create_connection((host, port), timeout=10) as connection:
@@ -73,7 +80,7 @@ def main() -> int:
                 break
             data += chunk
 
-    print(*count(bytes(data)))
+    print(*count(bytes(data), mark))
     return 0
 
 

@@ -55,6 +55,8 @@ def main() -> int:
     expect("a frame of another type is skipped", beast.count(other + plain), (1, 0))
     expect("bytes before the first frame are skipped", beast.count(b"\x00\x33\x33" + plain), (1, 0))
     expect("no data", beast.count(b""), (0, 0))
+    marked = frame("3", bytes([0x5A, 0x17, 0, 0, 0, 9]), long_message)
+    expect("frames with a marked timestamp", beast.count(plain + marked + mlat, bytes.fromhex("5a17")), (3, 1, 1))
     every_split = {beast.count((plain + escaped + mlat)[:cut])[0] for cut in range(len(plain + escaped + mlat) + 1)}
     expect("cutting anywhere never counts more than the whole frames", every_split, {0, 1, 2, 3})
     return 1 if failed else 0

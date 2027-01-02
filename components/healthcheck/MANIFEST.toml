@@ -2,8 +2,9 @@
 # reports state changes to ntfy. The topic URL is an encrypted attribute.
 
 [Defaults]
-# The receivers the health check watches: "<ultrafeeder>:<piaware>",
-# separated by spaces.
+# The receivers the health check watches: "<ultrafeeder>:<piaware>", or
+# "<ultrafeeder>:<piaware>:<decoder>" for a receiver with a decoder of its
+# own (an Airspy), separated by spaces.
 chains = "ultrafeeder:piaware ultrafeeder-rx2:piaware-rx2"
 # The SDR sticks the host check expects: "<USB vendor>:<product>=<serial>",
 # separated by semicolons. Empty in CI: there is no SDR.
