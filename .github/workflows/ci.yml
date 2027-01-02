@@ -45,6 +45,9 @@ jobs:
       - name: Receivers
         run: python3 ci/check-receivers.py
 
+      - name: Coverage comparison
+        run: python3 ci/test-coverage-compare.py
+
       - name: Renovate config
         run: >-
           docker run --rm -v "$PWD":/usr/src/app --workdir /usr/src/app
