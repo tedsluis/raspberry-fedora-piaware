@@ -1,11 +1,13 @@
 # Plan
 
-All phases below are implemented; of phase 8 the comparison of the coverage
-is still running. `docs/STATUS.md` tracks what is proven and what is still
+Phases 0 to 8 are implemented; of phase 8 the comparison of the coverage
+is still running. Phase 9 and the follow-up of the review of 2027-01-02 are
+planned, not built. `docs/STATUS.md` tracks what is proven and what is still
 open. This document records the design and the reasons.
 
-Upstream facts below were checked on 2026-12-25. "Unverified" means the
-documentation did not settle it and it must be tested.
+Upstream facts below were checked on 2026-12-25, those of phase 9 on
+2027-01-02. "Unverified" means the documentation did not settle it and it
+must be tested.
 
 ## Open questions and decisions
 
@@ -276,8 +278,11 @@ How it was built, where that differs from what one would expect:
 
 ## Phase 9: replace both receivers
 
-Decided by the owner on 2026-12-30. Both receivers are ordered. Nothing is
-prepared or built before they have arrived (owner, 2026-12-30).
+Decided by the owner on 2026-12-30. Nothing is prepared or built for a
+receiver before it has arrived (owner, 2026-12-30). The Airspy Mini arrived
+on 2027-01-02, so chain 2 goes first; the Pro Stick Plus follows when it is
+there. The order was the other way round until then; the method is the
+same: one chain changes, the other is the reference.
 
 | Chain | Antenna | Stick until now | New receiver |
 |---|---|---|---|
@@ -301,7 +306,9 @@ Why these receivers:
   gain at the receiver does not help; the Pro Stick Plus would be overloaded
   there. The Airspy offers what an RTL stick cannot: a 12 bit converter and
   12 MSPS, for weak signals next to strong ones and for overlapping
-  messages in busy airspace, and a 0.5 ppm oscillator. The RTL-SDR Blog V3
+  messages in busy airspace, and a 0.5 ppm oscillator. The 12 MSPS is the
+  rate of `airspy_adsb`, not of the product page, which lists 10, 6 and 3
+  MSPS IQ. The RTL-SDR Blog V3
   was considered for this chain and rejected: it would only make the clock
   more stable.
 - Oscillators. Both generic sticks are about 35 ppm off, and the MLAT
@@ -327,31 +334,127 @@ Chain 2 decides the map today. A better chain 1 may therefore add mostly
 overlap; low traffic is where both chains miss most, and that depends on
 the antenna position more than on the receiver.
 
-What the code needs, found by reading it on 2026-12-30 (nothing built):
+Upstream facts for the Airspy, read on 2027-01-02 (README of
+`sdr-enthusiasts/airspy_adsb`, README of the ultrafeeder image,
+`wiedehopf/airspy-conf`, airspy.com):
 
-- Chain 1: only the serial. Either the new stick gets serial `00000001`
-  (no change), or it keeps its own and `sdrSerial`, `sdrSerials` and the
-  serials in `ci/integration-test.sh` change. `scripts/set-sdr-serial.sh`
-  is not tested with this stick.
-- Chain 2: readsb cannot read an Airspy. A new component runs
-  `ghcr.io/sdr-enthusiasts/airspy_adsb` (pinned by digest, the USB bus
-  mounted, serial of the Airspy, 12 MSPS, bit packing, bias tee not set)
-  and offers Beast on port 30005 inside the network of the chain. The
-  ultrafeeder of the chain runs net-only and reads it
-  (`adsb,<host>,30005,beast_in`, `ENABLE_AIRSPY`, `URL_AIRSPY`). piaware
-  and the feeder id stay.
-- The ultrafeeder templates of both chains must stay identical
-  (`ci/check-receivers.py`), so the Airspy variant becomes a branch in the
-  shared template, chosen by a default in the manifest.
-- `ci/check-receivers.py` expects an eight-digit `sdrSerial` for every
-  ultrafeeder and does not know the new kind of component.
-- The host check compares the `serial` file in sysfs with the expected
-  serial; how an Airspy shows up there must be read from the real device.
-- The health check still works through the readsb message counter; a check
-  that the Airspy service is active makes the alert more precise.
-- CI has no stick: the CI host does not run the Airspy component, and the
-  net-only branch needs a test with a stand-in Beast source.
-- No new firewall rules, no change to the DVB blacklist or SELinux.
+- `ghcr.io/sdr-enthusiasts/airspy_adsb` runs on arm64 and listens with
+  Beast on port 30005; ultrafeeder connects to it. With
+  `AIRSPY_ADSB_STATS=true` it serves `/stats.json` on port 80.
+- Variables: `AIRSPY_ADSB_SERIAL` (prefix `0x` for a hexadecimal serial),
+  `AIRSPY_ADSB_SAMPLE_RATE` (12 or 20), `AIRSPY_ADSB_BIT_PACKING`,
+  `AIRSPY_ADSB_RF_GAIN` (0 to 21 or `auto`, default `auto`),
+  `AIRSPY_ADSB_BIAS_TEE` (off unless set), `AIRSPY_ADSB_CPUTIME_TARGET`,
+  `AIRSPY_ADSB_PREAMBLE_FILTER_MAX`, `AIRSPY_ADSB_PREAMBLE_FILTER_NONCRC`,
+  `AIRSPY_ADSB_TIMEOUT`.
+- The upstream example mounts `/dev/bus/usb` read-only, with the cgroup rule
+  `c 189:* rwm` and tmpfs on `/run` (exec), `/tmp` and `/var/log`.
+- ultrafeeder side: `READSB_NET_ONLY=true`, no `READSB_DEVICE_TYPE`, no
+  `READSB_GAIN`, `ULTRAFEEDER_CONFIG=adsb,<host>,30005,beast_in`, and for
+  the graphs `ENABLE_AIRSPY=true` with `URL_AIRSPY=http://<host>`. The
+  statistics come over HTTP; no shared volume.
+- 20 MSPS is not officially supported on the Mini, needs extra cooling and
+  causes MLAT trouble sooner; 12 MSPS it is.
+- The bias tee of the Airspy gives 4.5 V with a budget of 50 mA. It stays
+  off: the external bias tee feeds the antenna. Maximum RF input +10 dBm.
+- `airspy_adsb` needs firmware 1.0 rc7 or newer on the Airspy.
+- Unverified, the documentation does not settle it: a health check in the
+  image, the current the Mini draws, whether
+  readsb hands the Beast timestamps of the Airspy to piaware unchanged, and
+  what `/healthcheck.sh` of ultrafeeder does in net-only mode when no data
+  arrives.
+
+Design for chain 2:
+
+- A new component `airspy-rx2` with one container `airspy-rx2` on the
+  network `adsb-rx2`: image pinned by digest, serial from the manifest,
+  12 MSPS, bit packing, gain `auto` to start with, statistics on, bias tee
+  not set, CPU target and preamble filter as in the upstream example. No
+  published ports. Renovate does not automerge this image: CI cannot run
+  it, like the fan image.
+- The container starts narrower than the ultrafeeders (review finding
+  R2-PODMAN-001): `/dev/bus/usb` read-only as upstream does, and
+  `NoNewPrivileges=true` and dropped capabilities if the image starts with
+  them. That is tried on the Pi in step 4 below and kept only when it
+  works.
+- The ultrafeeder templates stay identical in both chains
+  (`ci/check-receivers.py`). They get one new default, `beastSource`, empty
+  for a receiver with its own stick. When it is set the template adds
+  `READSB_NET_ONLY`, the `ULTRAFEEDER_CONFIG` line, `ENABLE_AIRSPY` and
+  `URL_AIRSPY`, and `After=` and `Wants=` on the source. `sdrEnabled` must
+  then be false, so the ultrafeeder of chain 2 no longer gets the USB bus.
+  CI already runs the ultrafeeders with `sdrEnabled = false`; that branch
+  exists and is tested.
+- piaware-rx2 and its feeder id do not change: it keeps reading
+  `ultrafeeder-rx2`, so MLAT still sees one clock, that of the Airspy.
+  Fallback when the timestamps do not survive readsb: `beastHost` of
+  piaware-rx2 becomes `airspy-rx2`.
+- `ci/check-receivers.py`: a receiver has either an eight-digit `sdrSerial`
+  or a `beastSource` that the host runs on the same network, never both;
+  at most one ultrafeeder reads a source. The serial of the Airspy has its
+  own format and its own check.
+- Host check: `sdrSerials` holds what sysfs shows for each receiver; the
+  value for the Airspy is read from the real device first (step 1). The
+  check also compares the USB vendor and product id (review finding
+  R2-MON-002), so another device with the same serial does not pass.
+- Health check: the chain gets a third member,
+  `ultrafeeder-rx2:piaware-rx2:airspy-rx2`; when it is there, the check
+  tests that its service is active and names it in the alert. The readsb
+  message counter stays the proof that data flows.
+- CI: the host `ci-dual` does not run `airspy-rx2` (no stick). A stand-in
+  container on `adsb-rx2` serves the Beast test frames on port 30005 and
+  `beastSource` of the CI host points at it. The test asserts that the
+  counter of the second receiver rises, that the first stays still, that
+  piaware-rx2 connects, and that the frames leave the ultrafeeder with the
+  timestamps they came in with (`ci/beast-read.py`, after review finding
+  R2-CI-003 is fixed).
+- No new secrets, no new firewall rules, no change to the DVB blacklist or
+  SELinux. `container_use_devices` is already on.
+
+Order for chain 2 (Airspy Mini), each step its own pull request where it
+changes the repository:
+
+1. Identify (owner, workstation). Done on 2027-01-02, nothing written to
+   the device; the values are in `local/host-facts.md`. USB id
+   `1d50:60a1`; sysfs shows the serial as `AIRSPY SN:637862DC2F4528D7`,
+   `airspy_adsb` wants `0x637862DC2F4528D7`; firmware 1.0.0-rc10, newer
+   than the rc7 that `airspy_adsb` needs. The device declares at most
+   500 mA; what it really draws is still unknown. The serial in sysfs
+   contains a space, so `sdrSerials` of the host check can no longer be a
+   list separated by spaces: the host check gets one entry per receiver as
+   `<vendor>:<product>=<serial>`, separated by semicolons.
+2. Baseline. The coverage recording with the current sticks runs since
+   2026-12-30. Before it is used, `scripts/coverage-compare.py` gets the
+   fixes of review finding R2-CODE-003 (below), so that before and after
+   are measured the same way.
+3. Monitoring first: the fixes of R2-MON-001 and R2-MON-002 (below) are
+   rolled out before the hardware changes. The temperature and USB alerts
+   are the safety net of this experiment and must not read "ok" when a
+   reading is missing.
+4. Build with the chain still on the RTL stick: the `beastSource` branch,
+   the component `airspy-rx2` (not yet on the production host), the
+   checker, the stand-in test in CI. The rendered units of the Pi do not
+   change in this step; the integration test proves that.
+5. STOP (physical). The owner replaces stick `00001092` by the Airspy Mini:
+   SMA to the DC-blocked side of the external bias tee, which keeps
+   feeding the active antenna; never two DC supplies on one cable. Which
+   USB port is decided then; the powered hub is at hand. Between pulling
+   the stick and the next step chain 2 is down and its alerts are expected.
+6. Switch the manifest in one pull request: `airspy-rx2` on the production
+   host, `sdrEnabled = false` and `beastSource` for `ultrafeeder-rx2`,
+   `sdrSerials` and `chains` of the health check. Going back is reverting
+   this pull request and putting the stick back.
+7. Check on the Pi, in this order: `airspy-rx2` runs and opened the right
+   device; no lost samples in `/stats.json`; the readsb counter of chain 2
+   rises; piaware-rx2 connected and its MLAT client synchronized;
+   under-voltage and USB events zero; per-core CPU load and temperature
+   (the fan follows); chain 1 undisturbed. When MLAT does not synchronize:
+   the fallback above.
+8. 24 to 48 hours for stability (under-voltage, USB, lost samples, MLAT,
+   temperature), then about a week of coverage against chain 1 as the
+   reference, over comparable hours. Gain is tuned only after the first
+   stable day, one change at a time. Message counts of readsb and
+   airspy_adsb are not comparable; position slots are.
 
 To verify on the hardware before relying on it:
 
@@ -359,25 +462,124 @@ To verify on the hardware before relying on it:
   keeps working (otherwise piaware reads the Airspy container directly);
 - lost samples, per-core CPU load and temperature with both receivers and
   the SSD on the one USB controller (calculated USB load about 23 MB/s on
-  the shared USB 2 bus; 20 MSPS is not planned);
+  the shared USB 2 bus: 18 MB/s for 12 MSPS with bit packing plus about
+  5 MB/s for the RTL stick; 20 MSPS is not planned);
 - the current the receivers draw. The Pi gives 1.2 A to all USB ports
   together, whatever the power supply; the Pro Stick Plus takes 300 mA and
-  the Airspy is not specified. Have the powered hub at hand.
-- the antenna connectors: both receivers have SMA. The external bias tee
-  keeps feeding the active antenna; never two DC supplies on one cable.
+  the Airspy is not specified. Have the powered hub at hand;
+- that a restart of `airspy-rx2` alone, and a reboot, bring the chain back
+  without help, and what the ultrafeeder health check does meanwhile (it
+  kills an unhealthy ultrafeeder);
+- the antenna connectors: both receivers have SMA.
 
-Order, once the receivers are there:
+Chain 1 (Pro Stick Plus), when it has arrived and chain 2 is stable:
 
-1. Keep recording the coverage with the current sticks until then, for a
-   baseline of days instead of hours.
-2. Replace the stick of chain 1; chain 2 is the reference. Compare over
-   comparable hours.
-3. Build and test the Airspy variant in CI with the chain still on the RTL
-   stick, then replace the stick of chain 2 and switch the manifest; chain
-   1 is the reference. Going back is the same switch reversed.
-4. Per step: 24 to 48 hours for stability (under-voltage, USB, lost
-   samples, MLAT), about a week for coverage. Message counts of readsb and
-   airspy_adsb are not comparable; position slots are.
+- Only the serial changes. The new stick keeps the serial it comes with,
+  and `sdrSerial`, `sdrSerials` and the serials in
+  `ci/integration-test.sh` follow, provided it is eight digits and differs
+  from every other receiver. `scripts/set-sdr-serial.sh` is not tested
+  with this stick and has the gaps of review finding R2-CODE-002; it is
+  used only when the serial is unusable, and after those gaps are closed.
+- STOP (physical): the owner swaps the stick; chain 2 is the reference.
+- The same checks and the same waiting as steps 7 and 8 above.
+
+## Follow-up of the review of 2027-01-02
+
+An independent review of the repository and the running Pi (report kept
+outside git, finding ids `R2-…`). Every finding was checked against the
+code on 2027-01-02. This is what the stack takes from it, in the order it
+is built. Each item is its own pull request with the test named in it.
+
+Before the Airspy goes in:
+
+1. Host check reports a missing reading as a problem (R2-MON-002,
+   confirmed by reading). Today a failed `df`, an unreadable temperature,
+   a failed journal query, a failed `systemctl` or a missing `SUPPORT_END`
+   all read as "ok". Every reading is checked for success and shape before
+   it is compared; "unavailable" is a problem of its own. An empty kernel
+   log is fine, a failed query is not. The SDR check also compares vendor
+   and product id. Test: the cases in `ci/integration-test.sh`, with
+   stubs for each failing source.
+2. Health check survives bad input and checks the chains side by side
+   (R2-MON-001, reproduced: a counter of `null` or text ends the script
+   with exit 1 before any alert, for both chains; an empty first reading
+   counts as growth). The counter must be a whole number twice. The chains
+   run next to each other instead of one after the other, so the second
+   chain no longer waits up to an hour for the first; `After=` names the
+   units of every chain; `timeout` gets `--kill-after`. The README states
+   the resulting worst case instead of "75 minutes". Test: empty, `null`,
+   text, a reset counter, and one chain that hangs while the other
+   reports.
+3. Coverage measurement compares like with like (R2-CODE-003, confirmed by
+   reading). A poll in which one receiver did not answer is dropped and
+   counted as rejected, instead of counting everything the other heard as
+   exclusive. Positions of type `adsr` and `tisb` are left out, like MLAT:
+   they were not received here. A reply whose `now` did not advance is
+   stale and rejected. The report can select hours, so a baseline is
+   repeatable. The baseline of 2026-12-30 had no failed polls and stays
+   valid.
+
+With the Airspy work:
+
+4. `ci/beast-read.py` reads frames by their length (R2-CI-003, confirmed by
+   reading): type decides the length, doubled `0x1a` is undone while
+   reading, a short frame is not counted. The stand-in test of phase 9
+   relies on it.
+5. `ci/check-receivers.py` checks what a host really gets (R2-CI-002): the
+   defaults with the overrides of the CI vaults applied, the names of the
+   volumes, and that every secret a template uses is declared. It is
+   rewritten for `beastSource` anyway.
+6. The integration test also tries the other chain by address, not only by
+   name, in both directions, and checks the map and SkyAware of the second
+   receiver (rest of R2-CI-001). The part of that finding about a
+   comparison of a counter with itself is wrong: the counter is read again
+   before it is compared.
+
+After that, small and independent:
+
+7. `adsb-notify.sh` takes a lock per key and accepts only `ok` or `fail`
+   as the stored state (R2-MON-003).
+8. `mirror-fedora.yml` resolves the digest of the source once, copies that
+   digest and compares with it, instead of reading the moving tag twice
+   (R2-SUPPLY-001).
+9. `scripts/set-secrets.sh`: the run without an argument refuses to
+   replace a vault that already has a second receiver, stops when the
+   existing feeder id cannot be read, checks the ranges of the
+   coordinates, does not echo what is typed and cleans up its temporary
+   file (R2-CODE-001). Not needed for the Airspy: no secret changes.
+10. README: the order of a rebuild with two vault scopes, the restart a
+    rotated secret needs, and the real alert delays (R2-DOC-001,
+    R2-GITOPS-003).
+
+Decided by the owner on 2027-01-02: the order above is approved, and these
+are not done:
+
+- R2-SEC-002: the firewalld zone stays as it is. (The review saw the
+  interface in the zone `trusted`; the playbook does not set a zone.)
+- R2-SEC-003: the ntfy topic is not rotated.
+- R2-DR-001: no further copy of the age key.
+- R2-HOST-002: root login over ssh with the key stays.
+- R2-SEC-001: the owner can push to `main` past the required checks;
+  accepted for now on 2026-12-26 (SEC-002), unchanged.
+
+Not taken over, with the reason:
+
+- R2-SUPPLY-002 (signatures, SBOM, a gate on scanner results): too heavy
+  for one home station, and the scanner counts say little about what is
+  reachable here. Digest pins and CI stay the control. Whether upstream
+  signs its images was not checked.
+- R2-GITOPS-002 (interrupted Materia run): a property of Materia 0.8.3,
+  not seen on the Pi; the recovery by hand is in the README. Revisit with
+  a new Materia release.
+- R2-HOST-001 (Ansible handlers after an interrupted run): only matters
+  during a rebuild; goes with a rebuild rehearsal, if the owner wants one.
+- R2-PODMAN-001 for the existing containers: narrowing USB access of a
+  working decoder is a risk of its own. The new Airspy container starts
+  narrow; chain 1 follows when its stick is replaced, if that went well.
+- R2-CODE-002: the recovery card script has done its work; the serial
+  script is avoided in phase 9 (see chain 1 above).
+- R2-CI-004, R2-CI-005, R2-HW-001, R2-FAN-001, R2-ARCH-001: known, recorded
+  in `docs/STATUS.md` or accepted earlier; no work.
 
 ## Fan control
 

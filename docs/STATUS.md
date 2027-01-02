@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Current phase
 
@@ -8,8 +8,10 @@ Phases 0 to 7 are complete and every acceptance check has passed. The system
 runs unattended. Phase 8, a second receiver, is built and running since
 2026-12-29: two receivers feed FlightAware, each with MLAT. What remains is
 watching it for two weeks and comparing the coverage; see `docs/PLAN.md`.
-Phase 9, replacing both receivers, is decided and the hardware is ordered;
-nothing is prepared or built until it has arrived.
+Phase 9, replacing both receivers, is decided. The Airspy Mini arrived on
+2027-01-02; the plan for it and for the follow-up of the review of
+2027-01-02 is written in `docs/PLAN.md`, nothing of it is built yet. The Pro
+Stick Plus has not been reported as arrived.
 
 ## Acceptance checklist
 
@@ -153,6 +155,16 @@ nothing is prepared or built until it has arrived.
   is missing, cannot be opened or is another chip. The control of the fan
   is the same.
 
+- 2027-01-02: second independent review of the repository and the running
+  Pi (report kept outside git). Checked against the code; what is taken
+  over, what is left to the owner and what is not, is in `docs/PLAN.md`
+  under "Follow-up of the review of 2027-01-02". One claim was wrong (the
+  integration test does read the counter again before it compares).
+
+- 2027-01-02, phase 9 step 1: the Airspy Mini was read on the workstation
+  (USB id, serial, firmware 1.0.0-rc10); nothing written to it. Values in
+  `local/host-facts.md` and `docs/PLAN.md`.
+
 ## Next steps
 
 1. Upgrade to the next Fedora release before Fedora 45 reaches end of life
@@ -167,10 +179,11 @@ nothing is prepared or built until it has arrived.
 3. Phase 8: record the coverage for some weeks with
    `scripts/coverage-compare.py` on the workstation and decide what the
    passive antenna adds.
-4. Phase 9: when the Pro Stick Plus and the Airspy Mini have arrived,
-   prepare and build as described in `docs/PLAN.md`, chain 1 first. Not
-   before (owner, 2026-12-30).
-5. Optional hardening, to be decided by the owner: disable root ssh login.
+4. Phase 9: the Airspy Mini is there (2027-01-02), so chain 2 goes first:
+   follow "Order for chain 2" in `docs/PLAN.md`, starting with reading the
+   ids and serial of the device and with the monitoring fixes from the
+   review. Chain 1 waits for the Pro Stick Plus.
+5. (Dropped on 2027-01-02: root ssh login stays.)
 6. Optional, from the architecture study: a script that removes a receiver
    with its volumes, a page title per receiver, memory limits on the
    containers.
@@ -180,7 +193,6 @@ nothing is prepared or built until it has arrived.
 
 ## Waiting for the owner
 
-- Back up `~/.config/sops/age/keys.txt` (the only copy besides the Pi).
 - Start the coverage recording on the workstation (next step 3).
 - The FlightAware site that the first receiver fed until 2026-12-29 gets no
   data any more. It stays in the account as an inactive site; whether
@@ -190,11 +202,17 @@ nothing is prepared or built until it has arrived.
   under-voltage messages of the old power supply are then older than 24
   hours). If it still fails, there is new under-voltage: place the powered
   hub.
-- Tell when the new receivers have arrived (phase 9), and have two SMA
-  connections and the powered hub at hand.
+- Tell when the Pro Stick Plus has arrived, and have the SMA connections
+  and the powered hub at hand.
 - Decide on the optional items under next steps 5 and 6.
 
 ## Decisions by the owner
+
+- Review of 2027-01-02 (decided 2027-01-02): the follow-up and its order in
+  `docs/PLAN.md` are approved. Not done: changing the firewalld zone,
+  rotating the ntfy topic, a further copy of the age key, disabling root
+  login over ssh. The bypass of the required checks by the owner stays
+  accepted.
 
 - Receivers (decided 2026-12-30): both generic sticks are replaced, chain 1
   (passive antenna) by a FlightAware Pro Stick Plus and chain 2 (active
