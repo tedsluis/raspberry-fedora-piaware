@@ -207,6 +207,19 @@ Stick Plus has not been reported as arrived.
 - 2027-01-02: the host check reports "1 disconnects or resets in the last
   24 hours" since 11:22. That is the old stick being pulled; it clears a
   day after the swap.
+- 2027-01-02, cause of the MLAT trouble narrowed down. With chain 1
+  stopped from 12:53 to 13:20 chain 2 stayed "clock unstable", so the RTL
+  stick on the same hub is not the cause; the fixed CPU frequency and the
+  usbfs memory did not help either. Pairing identical DF17 messages from
+  the Beast outputs of both chains (13:25, 300 s, 13765 pairs) shows the
+  two clocks 37.7 ppm apart and within 6 µs of each other, except for five
+  steps in which chain 2 fell behind by 1, 3, 3, 5 and 1 times 4096
+  samples. `lost_buffers` stayed 0. 4096 samples is the block the firmware
+  (v1.0.0-rc10) hands to USB with bit packing on (0x1800 bytes,
+  `airspy_m4.c`), through a queue of one block (`usb_endpoint.c`): the
+  loss is in the stick, before the decoder. The gain stood at 19.0 all
+  that time. First measure: bit packing off (`bitPacking` in the manifest
+  of `airspy-rx2`); upstream airspy-conf runs without it.
 
 ## Next steps
 
@@ -224,9 +237,9 @@ Stick Plus has not been reported as arrived.
    passive antenna adds.
 4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
    done and step 6 is rolled out with the Airspy in place. Still to do of
-   step 7: MLAT synchronized on chain 2 (not yet, see above; if the host
-   tuning does not help, unplug the RTL stick as a test of the shared USB
-   hub), and a restart of `airspy-rx2`
+   step 7: MLAT synchronized on chain 2 (not yet, see above: measure the
+   clock steps with bit packing off, switch back once to confirm, then
+   follow MLAT for a day), and a restart of `airspy-rx2`
    alone and a reboot. Then step 8: 24 to 48 hours for stability, about a
    week of coverage against chain 1, gain only after the first stable day.
    Chain 1 waits for the Pro Stick Plus.

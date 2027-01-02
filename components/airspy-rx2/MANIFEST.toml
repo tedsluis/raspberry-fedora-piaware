@@ -13,6 +13,11 @@ networkName = "adsb-rx2"
 airspySerial = "0x637862DC2F4528D7"
 # 12 MSPS: 20 is not officially supported on the Mini.
 sampleRate = 12
+# Off since 2027-01-02: with packing the stick lost blocks of 4096 samples
+# a few times in five minutes, which the MLAT server reports as an unstable
+# clock (docs/PLAN.md, phase 9). Without it a block is 8192 samples and the
+# USB traffic 24 instead of 18 MB/s.
+bitPacking = false
 # 0 to 21, or auto
 gain = "auto"
 
