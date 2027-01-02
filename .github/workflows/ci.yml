@@ -36,6 +36,9 @@ jobs:
       - name: yamllint
         run: yamllint --strict .
 
+      - name: Beast reader
+        run: python3 ci/test-beast-read.py
+
       - name: TOML
         run: python3 ci/check-toml.py
 
