@@ -220,6 +220,26 @@ Stick Plus has not been reported as arrived.
   loss is in the stick, before the decoder. The gain stood at 19.0 all
   that time. First measure: bit packing off (`bitPacking` in the manifest
   of `airspy-rx2`); upstream airspy-conf runs without it.
+- 2027-01-02, measurements after bit packing went off (14:50), with
+  `scripts/beast-ts-compare.py`. The unit of loss moved from 4096 to 8192
+  samples, as the firmware source predicts, and a loss is now mostly two
+  blocks (1.4 ms). Lost time of the Airspy, from its rate against the
+  system clock (a healthy stick sits near -5 ppm here): packing on, chain
+  1 running: about 58 ppm (26 steps in 15 minutes, while a sampling loop
+  of mine added disk writes); packing off, chain 1 running: about 15 ppm
+  (8 steps in 10 minutes); packing off, chain 1 stopped and the Materia
+  timer paused for 33 minutes: about 7 ppm. Chain 1 never stepped. The
+  gain stood at 19.0 throughout and `lost_buffers` at 0, so gain changes
+  are not the cause. Of the 26 steps 21 fell in or right after a second
+  with disk writes (9 expected by chance); a load test (disk write, CPU,
+  disk read, memory write) raised the number of steps without pointing at
+  the disk alone. MLAT of chain 2 stayed "clock unstable" in every status
+  line, with 9.5 and 18.5 positions a minute when chain 1 was stopped.
+  Reading: the stick drops a block whenever the Pi fetches it late; the
+  RTL stream on the shared hub and other activity on the host both make
+  that happen more often, and it also happens with the Airspy alone. Bit
+  packing stays off. Not yet tried: the stick on another computer or
+  behind a powered hub.
 
 ## Next steps
 
@@ -237,9 +257,9 @@ Stick Plus has not been reported as arrived.
    passive antenna adds.
 4. Phase 9: steps 1 to 4 of "Order for chain 2" in `docs/PLAN.md` are
    done and step 6 is rolled out with the Airspy in place. Still to do of
-   step 7: MLAT synchronized on chain 2 (not yet, see above: measure the
-   clock steps with bit packing off, switch back once to confirm, then
-   follow MLAT for a day), and a restart of `airspy-rx2`
+   step 7: MLAT synchronized on chain 2 (not yet, see above; next is the
+   Airspy on the workstation or behind a powered hub, both need the
+   owner), and a restart of `airspy-rx2`
    alone and a reboot. Then step 8: 24 to 48 hours for stability, about a
    week of coverage against chain 1, gain only after the first stable day.
    Chain 1 waits for the Pro Stick Plus.

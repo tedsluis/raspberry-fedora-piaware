@@ -473,8 +473,12 @@ changes the repository:
    stick and the Beast path after the decoder is not involved. Measures in
    this order, one per pull request, each followed by a restart of
    `piaware-rx2` and ten minutes of measuring the steps: (a) bit packing
-   off; on success switch back once to confirm; (b) a fixed gain; (c) load
-   tests on the host, then a powered hub or the workstation (owner).
+   off: done, loses less but not nothing, stays off; (b) a fixed gain:
+   dropped, the steps occur with the gain constant; (c) a load test on the
+   host: more steps under load, not tied to the disk alone; (d) the stick
+   on the workstation, which separates the Pi from the stick, and a
+   powered hub (owner). If the Pi cannot fetch the blocks in time whatever
+   is tried: MLAT on chain 1 only, or one chain on a second host.
    The fallback above is not needed for this and is incomplete as written:
    the template of piaware uses `beastHost` also for the unit order and
    for the address of the MLAT results, and `ci/check-receivers.py` allows
